@@ -446,6 +446,7 @@ function merged(item) {
 function statFilter(m, tolerance, { on, priority }) {
   const explicit = EXPLICIT_TYPES.includes(m.type);
   const ids = [...new Set((explicit ? EXPLICIT_TYPES : [m.type]).flatMap((t) => m.ids[t] ?? []))];
+  if (!ids.length && explicit) ids.push(...(m.ids.sanctum ?? [])); // a relic's mods
   if (!ids.length) return null;
   const f = { id: idOf(m), stat: ids, label: labelOf(m), value: m.value, ...originOf([m]), ...placeOf([m]), on, priority, rolls: m.rolls ?? null };
   if (m.option || m.value === null) { f.exact = true; return f; }

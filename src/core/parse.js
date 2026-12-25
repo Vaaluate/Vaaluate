@@ -165,42 +165,54 @@ export function matchStat(line, type, item) {
     return "\u0001";
   });
   if (rolls.length > 5) return null;
+  let unsearchable = null; // the same words as another kind of mod, which is no use unless nothing better turns up
   for (let mask = 0; mask < 1 << rolls.length; mask++) {
     let i = 0;
     const kept = [];
     const text = template.replace(/\u0001/g, () => {
       const r = rolls[i], literal = mask & (1 << i); i++;
-      if (literal) return r.raw;
+      if (literal) return r.raw.replace("+", "");
       kept.push(r);
       return "#";
     });
-    const hits = STATS.get(text);
+    const hits = STATS.get(text.replace(/\s*\n\s*/g, " ")); // where a long line breaks doesn't matter
     if (!hits) continue;
     const hit = pick(hits, type, item);
     if (!hit) continue;
-    const { stat, matcher } = hit;
+    const { stat, matcher, usable } = hit;
     const sign = matcher.n ? -1 : 1;
     const value = matcher.v ?? (kept.length ? sign * avg(kept.map((k) => k.value)) : null);
-    return { ref: stat.ref, ids: stat.ids, better: stat.better, inverted: !!stat.inv, option: !!stat.opt, value, range: rangeOf(kept)?.map((n) => n * sign) ?? null };
+    const match = { ref: stat.ref, ids: stat.ids, better: stat.better, inverted: !!stat.inv, option: !!stat.opt, value, range: rangeOf(kept)?.map((n) => n * sign) ?? null };
+    if (usable) return match;
+    unsearchable ??= match;
   }
-  return null;
+  return unsearchable;
 }
 /** What the line could have rolled. Lines with two numbers, such as added damage, count as their average, like the value, and have its sign. */
 const rangeOf = (rolls) => (rolls.some((r) => r.range) ? [0, 1].map((end) => avg(rolls.map((r) => r.range?.[end] ?? r.value))) : null);
 const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
 const isWeapon = (i) => i.group === "weapon" || i.group === "caster";
+/** Everything a stat's test may call this item: the singular of its class ("Staff" for "Staves"), its base, its name, or "Unique". */
+const ODD = { Staves: "Staff", Foci: "Focus", Boots: "Boots", Gloves: "Gloves", Relics: "Sanctum Relic", "Life Flasks": "Flask", "Mana Flasks": "Flask", Tablet: "TowerAugment", Tablets: "TowerAugment" };
+const called = (i) => [ODD[i.itemClass] ?? i.itemClass?.replace(/s$/, ""), i.base, i.name, i.rarity];
 function pick(hits, type, item) {
   const fits = (test) => {
     if (typeof test === "string") {
       if (test === "ARMOUR") return item.group === "armour";
       if (test === "WEAPON") return isWeapon(item);
-      return item.itemClass?.replace(/s$/, "") === test;
+      return called(item).includes(test);
     }
-    if (test && typeof test === "object") return Object.entries(test).some(([k, v]) => k === type && item.itemClass?.replace(/s$/, "") === v);
+    if (test && typeof test === "object") return Object.entries(test).some(([k, v]) => k === type && called(item).includes(v));
     return false;
   };
-  const usable = hits.filter((h) => h.stat.ids[type] || (type !== "rune" && h.stat.ids.explicit));
-  const pool = usable.length ? usable : hits;
-  return pool.find((h) => h.test && fits(h.test)) ?? pool.find((h) => !h.test) ?? (type === "rune" ? pool[0] : null);
+  const kinds = item.itemClass === "Relics" ? ["sanctum"] : type === "rune" ? ["rune"] : [type, "explicit"];
+  const pool = kinds.map((k) => hits.filter((h) => h.stat.ids[k])).find((p) => p.length), usable = !!pool, from = pool ?? hits;
+  const own = from.find((h) => h.test && fits(h.test));
+  if (own) return { ...own, usable };
+  // Some lines read the same as another one, such as armour on the item itself and armour for the whole character. When nothing tells them apart, either will do.
+  const plain = from.filter((h) => !h.test), same = plain.length ? plain : from, [first] = same;
+  const ids = {};
+  if (usable) for (const { stat, matcher } of same) if (matcher.n === first.matcher.n && matcher.v === first.matcher.v) for (const [k, list] of Object.entries(stat.ids)) ids[k] = [...new Set([...(ids[k] ?? []), ...list])];
+  return { ...first, usable, stat: usable ? { ...first.stat, ids } : first.stat };
 }

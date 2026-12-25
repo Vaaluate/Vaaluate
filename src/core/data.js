@@ -11,12 +11,24 @@ for (const entry of await load("stats.json")) {
   const group = entry.group ?? [entry];
   group.forEach((stat, i) => {
     for (const matcher of stat.m) {
-      for (const text of new Set([matcher.s, matcher.a].filter(Boolean).map((t) => t.trim()))) {
+      for (const text of new Set([matcher.s, matcher.a].filter(Boolean).map((t) => t.trim().replace(/\s*\n\s*/g, " ").replace(/(?<![\w#])\+(?=\d)/g, "")))) {
         if (!STATS.has(text)) STATS.set(text, []);
         STATS.get(text).push({ stat, matcher, test: entry.tests?.[i] ?? null });
       }
     }
   });
+}
+
+// A few are written with the sign in front of the number, such as "+# Cooldown Use", while lines are looked up with it as part of the number.
+for (const [text, hits] of [...STATS]) {
+  const plain = text.replace(/(?<![\w#])[+-]#/g, "#");
+  if (plain !== text && !STATS.has(plain)) STATS.set(plain, hits.map((h) => (/(?<![\w#])-#/.test(text) ? { ...h, matcher: { ...h.matcher, n: h.matcher.n ? undefined : 1 } } : h)));
+}
+
+// Jewels that also grant something in their radius: the list knows only the "increased" wording of a few that come as "reduced", and which way is better is in the plain mod.
+for (const [text, [hit]] of [...STATS]) {
+  const inner = /^(?:Notable|Small) Passive Skills in Radius also grant (#% increased .+)$/.exec(text)?.[1], reduced = text.replace("% increased ", "% reduced ");
+  if (inner && !STATS.has(reduced)) STATS.set(reduced, [{ ...hit, stat: { ...hit.stat, better: STATS.get(inner)?.[0].stat.better ?? hit.stat.better }, matcher: { s: reduced, n: 1 } }]);
 }
 
 /** "ITEM|Divine Orb" -> { name, category, tradeTag, base } */
