@@ -445,9 +445,9 @@ function merged(item) {
 
 function statFilter(m, tolerance, { on, priority }) {
   const explicit = EXPLICIT_TYPES.includes(m.type);
-  const ids = [...new Set((explicit ? EXPLICIT_TYPES : [m.type]).flatMap((t) => m.ids[t] ?? []))];
-  if (!ids.length && explicit) ids.push(...(m.ids.sanctum ?? [])); // a relic's mods
-  if (!ids.length) return null;
+  // The site's explicit search covers fractured, desecrated and crafted mods too. Naming those as well made each mod count as four, which is more than it allows.
+  const ids = (explicit ? ["explicit", m.type, ...EXPLICIT_TYPES, "sanctum"] : [m.type]).map((t) => m.ids[t]).find((l) => l?.length); // sanctum is a relic's mods
+  if (!ids) return null;
   const f = { id: idOf(m), stat: ids, label: labelOf(m), value: m.value, ...originOf([m]), ...placeOf([m]), on, priority, rolls: m.rolls ?? null };
   if (m.option || m.value === null) { f.exact = true; return f; }
   const v = m.inverted ? -m.value : m.value;

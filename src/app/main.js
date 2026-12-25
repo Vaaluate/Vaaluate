@@ -37,7 +37,7 @@ const saved = (key) => { try { return JSON.parse(localStorage.getItem(key)); } c
 if (!demo) checker.rates = saved("rates");
 if (!demo) market.loadAsked({ load: () => saved("gems"), save: (gems) => keep("gems", gems) });
 // How long a search may be is learned from a refusal, which costs a request. It is asked again after a day.
-let learned = saved("mostMods");
+let learned = saved("mostLines"); // "mostMods" was learned when each mod took four times the room
 if (Date.now() - learned?.at < 86_400_000) checker.mostLines = learned.lines;
 const dangers = new Set([saved("dangers") ?? []].flat().map((k) => k.replace(/\(-?#--?#\)/g, ""))); // waystone mods the player marked, without their numbers. 0.4.4 kept the range of a negative one
 let current = null, job = 0, leagues = [], afterLeague = null, tolerance;
@@ -139,7 +139,7 @@ async function run(id, plan, auto, fit = true) {
     if (id !== job) return;
     current = { ...current, plan: result.plan, url: result.url, result };
     if (!plan.edited) current.priced.set(tabOf(plan), result);
-    if (checker.mostLines && checker.mostLines !== learned?.lines) localStorage.setItem("mostMods", JSON.stringify(learned = { lines: checker.mostLines, at: Date.now() }));
+    if (checker.mostLines && checker.mostLines !== learned?.lines) localStorage.setItem("mostLines", JSON.stringify(learned = { lines: checker.mostLines, at: Date.now() }));
     send({ ...resultView({ item: current.item, ...result }), trend: current.trend });
   } catch (e) {
     if (e.code === "refused") await loadLeagues(true).catch(() => {}); // a league that has just ended is refused

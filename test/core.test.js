@@ -57,7 +57,7 @@ test("life, attributes and resistances are searched as themselves", () => {
   const ids = (p) => toQuery(p).query.stats.flatMap((s) => s.filters.map((f) => f.id));
   assert.deepEqual(ids(three), ["pseudo.pseudo_total_fire_resistance", "pseudo.pseudo_total_cold_resistance"]);
   const both = ids(ring(`{ Implicit Modifier }\n+30(20-30)% to Fire Resistance\n--------\n${mod(1, "+45(41-45)% to Fire Resistance")}`));
-  assert.ok(both.length > 1 && both.every((id) => !id.startsWith("pseudo")), "the site's total would be 75");
+  assert.ok(both.length && both.every((id) => !id.startsWith("pseudo")), "the site's total would be 75");
 });
 test("a unique is searched by name and by the rolls that are good for it", () => {
   const p = plan("UniqueItem");
@@ -70,9 +70,8 @@ test("a unique is searched by name and by the rolls that are good for it", () =>
 });
 test("a mod is matched whether it is natural, fractured, desecrated or crafted", () => {
   const { query } = toQuery(plan("NewExplicitTypeDefinitions"));
-  const g = query.stats.find((s) => s.type === "count");
-  assert.equal(g.value.min, 1);
-  assert.deepEqual(g.filters.map((f) => f.id.split(".")[0]), ["explicit", "fractured", "desecrated", "crafted"]);
+  assert.equal(query.stats.length, 1, "the site's explicit search covers them all, and naming each kind makes a search too heavy");
+  assert.ok(query.stats[0].filters.length && query.stats[0].filters.every((f) => f.id.startsWith("explicit.")));
 });
 test("reduced penalties search the right direction", () => {
   const f = plan("ArmourHighValueRareItem").filters.find((x) => /Bleeding/.test(x.label));

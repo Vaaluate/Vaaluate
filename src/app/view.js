@@ -84,7 +84,7 @@ const minus = (n) => (n == null ? null : 0 - n);
 /** The plan with the player's own ticks and numbers in it. `lines` holds { index, on, range } and a missing range leaves the numbers alone. `base` limits it to the item's own base. */
 export function withChoices(plan, lines, base = !!plan.type) {
   const next = onlyBase(structuredClone(plan), base);
-  delete next.loosened; delete next.eased; delete next.vague;
+  delete next.loosened; delete next.eased; delete next.vague; delete next.left;
   next.edited = true;
   for (const { index, on, range } of lines) {
     const f = next.filters[index];
@@ -193,6 +193,7 @@ const plainRoll = (text) => text.replace(/\(-?[\d.]+(?:-{1,2}[\d.]+)?\)/g, "").r
 
 /** The one thing about the search that matters most for the price, in a short line under the item, or null. */
 export function noteView(plan) {
+  if (plan.left) return `Too many lines for the trade site, so this leaves out ${[plan.left.slice(0, -1).join(", "), plan.left.at(-1)].filter(Boolean).join(" and ")}. Yours may be worth more.`;
   if (plan.vague) return "Many matches, so yours may be worth more.";
   if (plan.eased || plan.loosened) return "Few match your rolls, so yours may be worth more.";
   const missed = [...new Set((plan.missed ?? []).map(plainRoll))];

@@ -62,26 +62,27 @@ export class PriceChecker {
 
   /**
    * Searches with fewer lines if the trade site says there are too many, dropping the ones that matter least.
-   * What it refused is remembered, so the next item doesn't have to be refused as well.
+   * What it refused is remembered, so the next item doesn't have to be refused as well. What the player ticked (`fit` is false) is always tried first.
    */
-  async findWithin(plan) {
-    let tried = strongest(plan, this.mostLines ?? Infinity);
-    for (let left = 2; ; left--) {
+  async findWithin(plan, fit) {
+    let tried = fit ? strongest(plan, this.mostLines ?? Infinity) : plan;
+    for (let tries = 2; ; tries--) {
       try {
         const match = await this.client.find(toQuery(tried)), on = modsOn(tried).length;
-        if (left < 2) this.mostLines = (on + this.mostLines) >> 1; // halfway between what works and what doesn't, or the next items would be refused too
-        return { plan: tried, match };
+        if (tries < 2) this.mostLines = (on + this.mostLines) >> 1; // halfway between what works and what doesn't, or the next items would be refused too
+        const kept = new Set(modsOn(tried).map((f) => f.id)), left = modsOn(plan).filter((f) => !kept.has(f.id)).map((f) => f.label);
+        return { plan: left.length ? { ...tried, left } : tried, match };
       } catch (e) {
         const on = modsOn(tried).length;
         if (e.code !== "too_complex" || on < 2) throw e;
         this.mostLines = on - 1;
-        if (!left) throw e;
-        tried = strongest(plan, Math.min(on - 1, left === 2 ? 4 : 2));
+        if (!tries) throw e;
+        tried = strongest(plan, Math.min(on - 1, tries === 2 ? 4 : 2));
       }
     }
   }
 
-  /** Runs a plan. `auto` allows it to loosen when there is too little to compare, and `fit` to leave out lines the trade site has no room for. */
+  /** Runs a plan. `auto` allows it to loosen when there is too little to compare, and `fit` to leave out lines the trade site refused before. */
   async run(plan, { auto = true, fit = true } = {}) {
     const asked = this.getRates(plan.kind === "exchange");
     asked.catch(() => {}); // looked at further down
@@ -108,7 +109,7 @@ export class PriceChecker {
     const query = toQuery(fit ? strongest(plan, this.mostLines ?? Infinity) : plan);
     if (!this.client.knows(query)) this.client.hold(2);
     let match;
-    if (fit) ({ plan, match } = await this.findWithin(plan)); else match = await this.client.find(toQuery(plan));
+    ({ plan, match } = await this.findWithin(plan, fit));
     for (let i = 0; auto && i < MAX_LOOSEN; i++) {
       if (match.total >= FEW) break;
       if (this.client.room("search") < (!match.total ? (i ? 0.4 : 0.25) : i ? 0.7 : 0.5)) break; // having no price at all is worth more of the limit
@@ -128,7 +129,7 @@ export class PriceChecker {
     // Copies of a plain base or a unique are alike, so a cheap one that anyone could have bought for hours is the going price.
     const proven = (l) => (plan.rarity === "normal" || plan.name) && l.instant && this.client.now() - Date.parse(l.listedAt) > PROVEN_MS;
     const price = estimate(found.listings.map((l) => ({ ...l, proven: proven(l) })), rates, found.total);
-    if ((plan.loosened || plan.eased === "margin") && price.confidence === "high") price.confidence = "medium";
+    if ((plan.loosened || plan.eased === "margin" || plan.left) && price.confidence === "high") price.confidence = "medium";
     if (plan.mode === "quick" && !plan.name && found.total > VAGUE && plan.filters.length) { price.confidence = "low"; plan = { ...plan, vague: true }; }
     return this.result(plan, rates, price, found.listings, found.url);
   }

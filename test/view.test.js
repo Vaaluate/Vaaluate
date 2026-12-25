@@ -404,7 +404,7 @@ test("mods that are a choice from a list are told apart", () => {
   assert.deepEqual(view.lines.filter((l) => /^Legacy/.test(l.text)).map((l) => l.text), ["Legacy of Gold", "Legacy of Silver", "Legacy of Quicksilver", "Legacy of Jade"]);
   assert.equal(new Set(legacies.map((f) => f.id)).size, 4);
   for (const f of legacies) f.on = true;
-  assert.deepEqual(toQuery(plan).query.stats.flatMap((s) => (s.type === "count" ? [s.filters[0].value.option] : [])), [5, 11, 8, 7]);
+  assert.deepEqual(toQuery(plan).query.stats.flatMap((s) => s.filters.map((f) => f.value.option)).filter(Boolean), [5, 11, 8, 7]);
 });
 test("numbers read as the game writes them", () => {
   const { lines } = seenOn("ArmourHighValueRareItem").view, texts = lines.map((l) => l.text);

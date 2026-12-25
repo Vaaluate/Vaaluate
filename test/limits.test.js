@@ -5,7 +5,8 @@ import { TradeClient } from "../src/core/trade.js";
 import { PriceChecker } from "../src/core/check.js";
 import { Market } from "../src/core/market.js";
 import { parseItem } from "../src/core/parse.js";
-import { planSearch } from "../src/core/plan.js";
+import { planSearch, toQuery } from "../src/core/plan.js";
+import { resultView } from "../src/app/view.js";
 
 const text = (n) => readFileSync(new URL(`./items/${n}.txt`, import.meta.url), "utf8");
 const RULES = [[5, 10, 60], [15, 60, 300], [30, 300, 1800]];
@@ -99,7 +100,12 @@ test("lines the trade site has no room for are left out, and it is only refused 
   await checker.run(all(1), { auto: false });
   assert.ok(asked.length <= refused + 2);
   site.wait(60_000);
-  await assert.rejects(checker.run(all(2), { auto: false, fit: false }), { code: "too_complex", message: /Click one or two/ });
+  const ticked = all(2), third = await checker.run(ticked, { auto: false, fit: false });
+  assert.ok(third.price.likely > 0, "what the player ticked is cut down as well, instead of being handed back");
+  const ons = (p) => p.filters.filter((f) => f.on);
+  assert.ok(ons(third.plan).length < ons(ticked).length);
+  assert.deepEqual([...third.plan.left, ...ons(third.plan).map((f) => f.label)].sort(), ons(ticked).map((f) => f.label).sort());
+  assert.match(resultView({ item: parseItem(rare(2)), ...third }).note, /leaves out .+ Yours may be worth more/);
 });
 test("a base's quality stays in the search, however few mods the site has room for", async () => {
   const checker = new PriceChecker(new TradeClient({ league: "L", ...strictSite() }), {}, averages);
@@ -263,4 +269,27 @@ test("a search doesn't wait for newer rates, and older market prices stand in wh
   await market.getBook(); assert.notEqual(await market.recentBook(), first);
   now += 61 * 60_000;
   const old = market.book; assert.notEqual(await market.recentBook(), old);
+});
+
+test("four mods on a ring are searched with four filters, whatever kind each of them is", () => {
+  const { stats } = toQuery(planSearch(parseItem(`Item Class: Rings
+Rarity: Rare
+Viper Turn
+Amethyst Ring
+--------
+Item Level: 81
+--------
+{ Implicit Modifier }
++11(7-13)% to Chaos Resistance
+--------
+{ Prefix Modifier "Frigid" (Tier: 2) }
+Adds 18(16-19) to 30(27-32) Cold damage to Attacks
+{ Fractured Prefix Modifier "Buzzing" (Tier: 3) }
+Adds 2(1-3) to 46(40-52) Lightning damage to Attacks (fractured)
+{ Prefix Modifier "Smiting" (Tier: 1) }
+40(35-40)% increased Lightning Damage
+{ Desecrated Suffix Modifier "of Legerdemain" (Tier: 1) }
+20(17-20)% increased Cast Speed (desecrated)`))).query;
+  assert.equal(stats.length, 1);
+  assert.deepEqual(stats[0].filters.map((f) => [f.id.split(".")[0], f.value.min]), [["explicit", 20], ["explicit", 40], ["explicit", 24], ["explicit", 24]]);
 });
