@@ -1,0 +1,345 @@
+@font-face { font-family: "Alegreya Sans"; font-weight: 400; src: url(assets/alegreya-sans-latin-400-normal.woff2); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 500; src: url(assets/alegreya-sans-latin-500-normal.woff2); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 700; src: url(assets/alegreya-sans-latin-700-normal.woff2); }
+@font-face { font-family: "Alegreya SC"; font-weight: 700; src: url(assets/alegreya-sc-latin-700-normal.woff2); }
+@font-face { font-family: "Alegreya Sans SC"; font-weight: 400; src: url(assets/alegreya-sans-sc-latin-400-normal.woff2); }
+@font-face { font-family: "Alegreya Sans SC"; font-weight: 500; src: url(assets/alegreya-sans-sc-latin-500-normal.woff2); }
+@font-face { font-family: "Alegreya Sans SC"; font-weight: 700; src: url(assets/alegreya-sans-sc-latin-700-normal.woff2); }
+/* The item looks as it does in the game, in gold and blue. A searched line has a grey bar behind it. The accent red is for the price and what can be pressed. */
+:root { --accent: #ff335f; --size: 1; --bg: #100f0c; --bar: #080706; --hover: #221d14; --rule: #3a2d17; --edge: #5a4522; --dim: #b3ac9d; --gold: #c9a25a; --mod: #8787fd; --bar-on: #373735; --light: #b7d9f0; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: transparent; user-select: none; }
+body.demo { background: #15171a; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+#card, #peek, #currency, #way { transform: scale(var(--size)); transform-origin: 0 0; }
+#card { --rest: calc(256px + var(--again, 0px) + var(--new, 0px) + var(--note, 0px)); position: absolute; width: 420px; background: var(--bg); border: 1px solid var(--edge); color: #e8e8e8; font: 400 17px/22px "Alegreya Sans", sans-serif; }
+#rate { min-height: 27px; padding: 2px 16px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--dim); background: var(--bar); }
+#rate { cursor: move; touch-action: none; }
+#rate.locked { cursor: default; }
+#rate:not(.locked):hover, #rate.moving { background: var(--hover); }
+#pin, #unmove { flex: none; width: 26px; height: 25px; margin: -2px 0; display: grid; place-items: center; }
+#pin { margin-right: -9px; }
+#rate-age { margin: 0 5px 0 auto; }
+:is(#pin, #unmove) svg { width: 18px; height: 18px; fill: none; stroke: var(--dim); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+:is(#pin, #unmove):hover svg { stroke: #ffffff; }
+#pin[aria-pressed="true"] svg { stroke: var(--accent); fill: var(--accent); }
+.demo :is(#pin, #unmove) { display: none; }
+#rate-text { display: flex; align-items: center; gap: 5px; color: #e8e8e8; }
+#rate-text img { width: 20px; height: 20px; }
+#rate-text b { font-weight: 700; color: var(--accent); }
+#filters { position: absolute; width: 0; height: 0; }
+img { filter: url(#no-shadow); }
+/* The game's nameplates come as two ends and a middle that repeats. The ends are as wide as the padding. */
+h1, #peek h2 { --h: 42px; --end: calc(var(--h) * 0.8545); height: var(--h); padding: 0 var(--end); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; white-space: nowrap; color: #e4e0d6; font: 500 22px/24px "Alegreya Sans SC", sans-serif; font-variant-numeric: lining-nums;
+  background-repeat: no-repeat, no-repeat, repeat-x; background-position: left, right, left; background-size: var(--end) var(--h); background-origin: border-box, border-box, padding-box; background-clip: border-box; }
+h1 > span, #peek h2 > span { position: relative; top: -2px; }
+h1.double, #peek h2.double { --h: 58px; --end: calc(var(--h) * 0.8068); }
+h1.double, #peek h2.double { font-size: 21px; line-height: 22px; }
+h1.wrap, #peek h2.wrap { white-space: normal; text-wrap: balance; line-height: 20px; }
+h1.wrap:not(.double), #peek h2.wrap:not(.double) { --h: 58px; }
+.base { display: inline-block; margin: 0 -2px; padding: 0 6px; font-weight: inherit; line-height: 20px; }
+h1 .base { cursor: pointer; }
+#peek .base, .base[aria-pressed="true"] { background: var(--bar-on); }
+h1 .base:hover { background: #464643; }
+.base:focus-visible { outline: 2px solid #fff; }
+.on-white { background-image: url(assets/plates/white-left.webp), url(assets/plates/white-right.webp), url(assets/plates/white-middle.webp); }
+[data-plate="white"], [data-plate="currency"] { --divider: url(assets/plates/white-sep.webp); }
+.on-currency { background-image: url(assets/plates/currency-left.webp), url(assets/plates/currency-right.webp), url(assets/plates/currency-middle.webp); }
+.on-magic { background-image: url(assets/plates/magic-left.webp), url(assets/plates/magic-right.webp), url(assets/plates/magic-middle.webp); }
+[data-plate="magic"] { --divider: url(assets/plates/magic-sep.webp); }
+.on-rare { background-image: url(assets/plates/rare-left.webp), url(assets/plates/rare-right.webp), url(assets/plates/rare-middle.webp); }
+[data-plate="rare"] { --divider: url(assets/plates/rare-sep.webp); }
+.on-unique { background-image: url(assets/plates/unique-left.webp), url(assets/plates/unique-right.webp), url(assets/plates/unique-middle.webp); }
+.on-runic { --end: calc(var(--h) * 0.8889) !important; background-image: url(assets/plates/runic-left.webp), url(assets/plates/runic-right.webp), url(assets/plates/runic-middle.webp); }
+[data-plate="unique"] { --divider: url(assets/plates/unique-sep.webp); }
+.on-gem { background-image: url(assets/plates/gem-left.webp), url(assets/plates/gem-right.webp), url(assets/plates/gem-middle.webp); }
+[data-plate="gem"] { --divider: url(assets/plates/gem-sep.webp); }
+/* The game's own colours. */
+.r-rare { color: #ffff77 !important; }
+.r-unique { color: #ef6916 !important; }
+.r-magic { color: #8787fd !important; }
+.r-currency { color: #aa9d80 !important; }
+.r-gem { color: #1fb4ac !important; }
+header { padding: 4px 6px 0; text-align: center; font: 400 17px/23px "Alegreya Sans SC", sans-serif; color: #ffffff; }
+/* Each line is as wide as the card and the panel together, so its number boxes stay beside it as the lines scroll. */
+#body { --panel: 144px; position: relative; width: 418px; }
+#panel, .boxes { display: none; }
+#body.with-boxes #panel { display: block; position: absolute; left: 425px; top: 2px; bottom: 0; width: 138px; background: var(--bg); border: 1px solid var(--edge); }
+#facts { position: relative; width: 418px; padding: 3px 0 4px; display: flex; flex-direction: column; justify-content: center; text-align: center; font: 500 16px/19px "Alegreya Sans SC", sans-serif; color: var(--dim); }
+#facts > p { padding: 0 78px; }
+#sub { color: #ffffff; }
+#facts:not(:has(> p:not([hidden]), > img:not([hidden]), .line)) { min-height: 0; padding: 0 0 8px; }
+.level, #facts .line { color: var(--dim); }
+#level b, .level b, #facts .text b { font-weight: 500; color: #ffffff; }
+#facts .line { min-height: 22px; white-space: nowrap; padding-block: 0; }
+#facts .tiers { justify-self: end; }
+#facts .range { display: none; }
+#facts .plain { grid-template-columns: minmax(20px, 1fr) auto minmax(20px, 1fr); white-space: normal; } /* such as three kinds of elemental damage */
+#facts .dps { min-height: 34px; }
+.dps .text > span:not(.from) { font: 500 18px/30px "Alegreya SC", serif; }
+#facts .dps .text b { font-size: 26px; font-weight: 700; }
+#facts .block { margin-top: 9px; }
+.plain { cursor: default; }
+.line.plain:hover { background: none; }
+#flags { width: 418px; }
+#flags:not([hidden]) { position: relative; margin-top: 9px; padding-bottom: 1px; }
+#lines { width: calc(418px + var(--panel)); padding: 0 0 4px; max-height: max(120px, min(62vh / var(--size), 100vh / var(--size) - var(--rest))); overflow-y: auto; scrollbar-width: none; }
+#mod-lines:not(:empty) { position: relative; padding-top: 5px; }
+/* The text is in the middle and takes all the room that a line's tier and tag leave it. */
+.line, .mod { display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); align-items: center; }
+.line { position: relative; width: 418px; min-height: 24px; padding: 1px 8px; color: var(--mod); cursor: pointer; }
+.line.block { margin-top: 9px; }
+.line.block::before, #mod-lines:not(:empty)::before, #flags::before, #peek section::before { content: ""; position: absolute; left: 50%; top: -5px; width: 260px; height: 8px; margin: -3px 0 0 -130px; background: var(--divider) center / 100% 100% no-repeat; }
+#mod-lines:not(:empty)::before { left: 209px; top: -1px; }
+[data-block="enchant"], [data-block="rune"], .b-enchant, .b-rune { color: var(--light) !important; }
+.line:hover { background: var(--hover); }
+.line[data-block="totals"] { --mod: #a5a298; }
+.text { grid-column: 2; grid-row: 1; text-align: center; font: 500 16px/20px "Alegreya Sans SC", sans-serif; font-variant-numeric: lining-nums; }
+.line .text > span:not(.from), .mod .text > span:not(.from) { display: inline-block; padding: 0 5px 1px; }
+.line[aria-pressed="true"] .text > span:not(.from), .good .text > span { background: var(--bar-on); }
+.line[aria-pressed="true"]:hover .text > span:not(.from) { background: #464643; }
+#peek .level .text > span { display: inline-block; padding: 0 5px; }
+.lower .text > span:not(.from) { box-shadow: inset 0 0 0 1px #5c5b57; }
+.from { display: block; margin-top: -2px; font: 400 14px/18px "Alegreya Sans", sans-serif; color: var(--dim); }
+.line:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.boxes input { width: 60px; height: 21px; padding: 0 3px 1px; font: 400 14px/18px "Alegreya Sans", sans-serif; text-align: center; color: #8d8678; background: var(--bar); border: 1px solid #33291a; outline: 0; }
+#body.with-boxes .boxes { position: absolute; left: 432px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; cursor: default; }
+.boxes input::placeholder { color: #6a6457; }
+.boxes input:hover { border-color: var(--edge); }
+.line[aria-pressed="true"] input { color: #ffffff; border-color: var(--edge); }
+.line[aria-pressed="true"] input:not(:placeholder-shown) { border-color: #8d8778; }
+.boxes input:focus, .boxes input[aria-invalid="true"] { border-color: var(--accent) !important; box-shadow: 0 0 0 1px var(--accent); color: #ffffff; }
+.tiers { position: relative; grid-column: 1; grid-row: 1; justify-self: start; padding: 0 6px 0 4px; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.tags { display: flex; flex-wrap: wrap; gap: 0 5px; font: 500 16px/19px "Alegreya Sans SC", sans-serif; color: var(--dim); }
+.tags b { font-weight: 500; opacity: 0.75; }
+.tags .p { color: #e3b45f; }
+.tags .s { color: #86b7ee; }
+.tags .top { margin-left: -3px; padding: 0 3px; border-radius: 2px; font-weight: 700; opacity: 1; color: #15120c; background: #e3b45f; }
+.tags .s.top { background: #86b7ee; }
+.roll { font: 500 16px/20px "Alegreya Sans", sans-serif; color: #e3b45f; }
+.line:is(:hover, :focus-visible, :has(:focus-visible)) .roll { display: none; } /* its range takes its place */
+/* These two show over whatever is beside them, so pointing at a line never makes its text move. */
+.range, .mod-name { position: absolute; z-index: 1; top: 50%; transform: translateY(-50%); background: var(--hover); font: 500 14px/18px "Alegreya Sans", sans-serif; color: #ffffff; white-space: nowrap; }
+.range { left: 4px; }
+.tags ~ .range { left: 100%; }
+/* Where they would cover the text, they stand on top of the line instead. */
+.tight > .tiers { position: static; }
+.tight .range, .tight .mod-name { top: auto; bottom: 100%; transform: none; padding: 1px 6px 2px; }
+.tight .range { left: 6px; }
+.mod-name { right: 12px; padding-left: 6px; }
+/* Only while it is pointed at, reached with the keyboard or edited. A click also gives a line the focus, but that alone doesn't count. */
+.line:not(:hover, :focus-visible, :has(:focus-visible)) :is(.range, .mod-name) { visibility: hidden; }
+/* With a tag, the name goes under it, in the height the line already has. */
+.line:is(:hover, :focus-visible, :has(:focus-visible)):has(.mod-name) .marks { transform: translateY(-6px); }
+.line:not(.tight) .marks + .mod-name { font-size: 13px; line-height: 13px; transform: translateY(1px); }
+.line:not(.tight) .marks:has(.mark + .mark) + .mod-name { transform: translateY(10px); }
+#flags .mark { font-size: 16px; line-height: 20px; }
+#flags .on { padding: 0 6px 1px; background: var(--bar-on); }
+#modes { display: flex; background: var(--bar); border: solid var(--rule); border-width: 1px 0; font: 400 15px/18px "Alegreya Sans SC", sans-serif; color: var(--dim); }
+#modes button { flex: 1; padding: 5px 0 4px; text-align: center; border-bottom: 2px solid transparent; }
+#modes .less { font: 400 13px/1 "Alegreya Sans", sans-serif; }
+#modes button:hover, #guesses button:hover { background: var(--hover); }
+#modes button[aria-pressed="true"] { color: #ffffff; font-weight: 700; border-color: var(--accent); }
+#guesses { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 20px; }
+#guesses button { min-height: 54px; padding: 6px 10px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--edge); line-height: 19px; }
+#guesses button[aria-pressed="true"] { border-color: var(--accent); color: #ffffff; }
+#guesses img { flex: none; width: 40px; height: 40px; object-fit: contain; }
+/* A price that went up is green, one that went down red. The signs say the same. */
+.up { --way: #62c98d; }
+.down { --way: #ff5a78; }
+.level-off { --way: var(--dim); }
+#trend { padding: 11px 20px 14px; border-top: 1px solid var(--rule); font-size: 15px; color: var(--dim); }
+#trend p { display: flex; justify-content: space-between; gap: 12px; }
+#trend b { font-weight: 700; color: var(--way, #ffffff); }
+#graph { position: relative; height: 56px; margin-top: 8px; }
+#graph svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#graph path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+#graph stop { stop-color: var(--way); stop-opacity: 0.32; }
+#graph stop + stop { stop-opacity: 0; }
+#graph #trend-area { fill: url(#fade); }
+#trend-line { stroke: var(--way); }
+#graph #trend-start { stroke: #7d7360; stroke-width: 1; stroke-dasharray: 3 4; }
+#trend-dot { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--way); box-shadow: 0 0 0 2px var(--bg); }
+#trend-day { position: absolute; top: 0; bottom: 0; width: 1px; background: #7d7360; visibility: hidden; }
+#trend.pointing #trend-day { visibility: visible; }
+#note { padding: 7px 20px 8px; border-top: 1px solid var(--rule); font-size: 15px; line-height: 19px; text-align: center; text-wrap: balance; color: #ffc24d; }
+footer { min-height: 35px; background: var(--bar); color: #e8e8e8; display: flex; flex-wrap: wrap; align-items: center; }
+#card.ready footer { min-height: 0; }
+#single { flex: 1; min-width: 0; padding: 5px 16px 6px; text-align: center; }
+#icon { display: block; flex: none; width: 24px; height: 24px; }
+#price { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.amount { font: 700 23px/24px "Alegreya SC", serif; color: var(--accent); white-space: nowrap; }
+.amount svg { width: 15px; height: 11px; margin-right: 1px; vertical-align: 2px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+#detail { display: block; text-wrap: balance; font: 500 14px/18px "Alegreya Sans", sans-serif; }
+/* Currency: its picture, what the stack is worth, and a very small graph, in one row. */
+#worth { flex: 1; min-width: 0; padding: 12px 22px 13px 18px; display: flex; align-items: center; gap: 14px; }
+#picture { flex: none; width: 46px; height: 46px; object-fit: contain; }
+#worth-text { flex: 1; min-width: 0; }
+.big { display: flex; align-items: center; gap: 8px; font: 700 38px/40px "Alegreya SC", serif; }
+.big strong { color: var(--accent); }
+.big em { font-size: 0.8em; font-style: normal; color: #ffffff; }
+.big svg { flex: none; width: 22px; height: 18px; fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.big strong svg { width: 20px; height: 15px; margin-right: 5px; vertical-align: 3px; stroke: currentColor; stroke-width: 2.6; }
+.big img { position: relative; top: 4px; flex: none; width: 34px; height: 34px; }
+.small { margin-top: 2px; display: flex; align-items: center; gap: 5px; font: 500 18px/22px "Alegreya Sans", sans-serif; white-space: nowrap; color: #d8d2c4; }
+.small img { width: 20px; height: 20px; }
+.small i { font-style: normal; color: var(--dim); }
+.says { font: 500 16px/21px "Alegreya Sans", sans-serif; }
+#card.fixed #body { display: none; }
+#card.fixed header { padding-bottom: 6px; }
+#worth #trend { flex: none; width: 84px; border: 0; padding: 0; font: 500 15px/18px "Alegreya Sans", sans-serif; }
+#worth #trend p { justify-content: flex-end; gap: 6px; white-space: nowrap; direction: ltr; }
+#worth #trend b { font-weight: 500; }
+#worth #graph { height: 22px; margin-top: 4px; }
+#worth #trend-dot { width: 6px; height: 6px; margin: -3px; }
+#again { display: block; width: 100%; height: 38px; background: var(--accent); color: #1a0509; font: 700 18px/36px "Alegreya SC", serif; text-align: center; }
+#again:hover { background: color-mix(in srgb, var(--accent) 85%, #ffffff); }
+#again:disabled { background: var(--hover); color: var(--dim); }
+#card:has(#again:not([hidden])) { --again: 38px; }
+#tail { min-height: 30px; font-size: 15px; display: flex; align-items: stretch; justify-content: flex-end; background: var(--bg); border-top: 1px solid var(--rule); }
+#trade { padding: 0 16px; font-weight: 700; text-decoration: underline; flex: none; }
+#db, #wiki { padding: 0 10px; text-decoration: underline; flex: none; }
+#wiki:has(+ [hidden]) { margin-right: 10px; }
+:is(#db, #wiki, #trade):hover { background: var(--hover); }
+#card.busy :is(.amount, footer img) { opacity: 0.4; }
+#card.quiet footer { color: #ffffff; }
+#listings-toggle { flex: 1; padding: 2px 10px 2px 16px; display: flex; align-items: center; gap: 14px; font-weight: 500; }
+#listings-toggle em { white-space: nowrap; margin-left: 8px; font-style: normal; font-weight: 400; color: var(--dim); }
+#listings-toggle:hover { background: var(--hover); }
+#listings-toggle i { width: 9px; height: 9px; margin: -4px 7px 0 0; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#listings-toggle[aria-expanded="true"] i { margin-top: 5px; transform: rotate(225deg); }
+#listings-box { border-top: 1px solid var(--rule); background: var(--bar); }
+#listings-box { position: relative; font: 500 15px/20px "Alegreya Sans", sans-serif; color: var(--dim); }
+#listing-types { padding: 5px 14px 3px; }
+#listing-type, #kind-now { padding: 1px 10px 2px; display: flex; align-items: center; gap: 9px; border: 1px solid var(--edge); background: var(--bg); color: #e8e8e8; }
+#listing-type::after, #kind-now::after { content: ""; width: 6px; height: 6px; border: solid var(--dim); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+#listing-type:hover, #listing-choices button:hover, #kind-now:hover, #kinds button:hover { background: var(--hover); }
+#listing-choices { position: absolute; z-index: 1; left: 14px; bottom: calc(100% - 7px); min-width: 150px; border: 1px solid var(--edge); background: var(--bg); box-shadow: 0 -4px 14px rgb(0 0 0 / 0.6); }
+#listing-choices button { display: block; width: 100%; padding: 5px 10px 6px; }
+#listing-choices button[aria-pressed="true"] { color: #ffffff; font-weight: 700; box-shadow: inset 2px 0 var(--accent); }
+#listings { max-height: min(228px, 27vh / var(--size)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.listing { height: 24px; padding-right: 16px; display: grid; grid-template-columns: var(--columns); align-items: center; white-space: nowrap; }
+.listing:nth-child(even) { background: rgb(255 255 255 / 0.03); }
+.heads { position: sticky; top: 0; z-index: 1; height: 22px; background: var(--bar) !important; border-bottom: 1px solid var(--rule); font: 500 14px/20px "Alegreya Sans SC", sans-serif; }
+.ask { display: flex; align-items: center; gap: 4px; padding-right: 10px; font-size: 16px; color: #e8e8e8; }
+.ask img { width: 18px; height: 18px; }
+.ask b { font-weight: 700; color: #ffffff; }
+.seller { overflow: hidden; text-overflow: ellipsis; padding-right: 8px; color: #d8d2c4; }
+.age { text-align: right; }
+.eye { width: 36px; height: 24px; background: var(--dim); mask: url(assets/eye.svg) center / 18px no-repeat; }
+.eye:hover, .eye:focus { background: var(--accent); }
+#card:has(#listings-box:not([hidden])) { --rest: calc(490px + var(--again, 0px) + var(--new, 0px) + var(--note, 0px)); } /* what the rest of the card needs, so it always fits on the screen */
+#card:has(#new:not([hidden])) { --new: 24px; }
+#card:has(#note:not([hidden])) { --note: 54px; }
+#new { width: 100%; height: 24px; background: var(--bar); border-top: 1px solid var(--rule); font-size: 13px; line-height: 23px; text-align: center; color: var(--dim); }
+#new:hover { color: #ffffff; }
+#new u { color: var(--accent); font-weight: 700; }
+#card.busy #listings { opacity: 0.45; }
+/* The listed item is laid out like the card, so the two can be read side by side. */
+#peek { position: absolute; width: 420px; padding-bottom: 4px; background: var(--bg); border: 1px solid var(--edge); color: #ffffff; text-align: center; pointer-events: none; }
+#peek header { padding-bottom: 4px; font-weight: 500; font-size: 16px; line-height: 22px; }
+#peek h2 { margin-bottom: 1px; }
+#peek section { position: relative; margin-top: 9px; }
+#card.peeking :is(#panel, .boxes) { visibility: hidden; }
+.mod { min-height: 24px; padding: 1px 8px; color: var(--mod); }
+.marks { grid-column: 3; grid-row: 1; padding: 0 4px 0 6px; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.tight .marks { transform: none !important; }
+p.marks { flex-direction: row; justify-content: center; gap: 10px; padding: 0; }
+p.marks .mark { font: 500 17px/23px "Alegreya Sans SC", sans-serif; }
+.mark { --c: #c2c2c2; font: 500 13.5px/16px "Alegreya Sans", sans-serif; color: var(--c); }
+.m-fractured { --c: #e2bd74; }
+.m-desecrated { --c: #86dc8c; }
+.m-crafted { --c: #93c9ff; }
+.m-mutated { --c: #ff9fd0; }
+.m-corrupted { --c: #cf5b5b; }
+.m-enchant { --c: #cbaeff; }
+.m-rune { --c: #7fd8df; }
+.m-sanctified { --c: #fff1b8; }
+/* The waystone screen. */
+#way { position: absolute; width: 420px; background: var(--bg); border: 1px solid var(--edge); color: #e8e8e8; }
+#way-head { padding-bottom: 5px; }
+#way-says { padding: 9px 12px 7px; text-align: center; font: 700 23px/26px "Alegreya SC", serif; color: #ffffff; background: var(--bar); border-block: 1px solid var(--rule); }
+#way-says.bad { color: var(--accent); }
+#way.hint { width: max-content; }
+.hint #way-says { padding: 8px 16px 9px; border: 0; font: 500 17px/22px "Alegreya Sans", sans-serif; }
+.hint b { color: var(--accent); }
+#way-mods { padding: 6px 0; max-height: calc(100vh / var(--size) - 272px); overflow-y: auto; scrollbar-width: none; }
+.way-mod { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: center; width: 100%; min-height: 28px; margin-bottom: 2px; padding: 3px 12px; color: var(--mod); font: 500 16px/20px "Alegreya Sans SC", sans-serif; font-variant-numeric: lining-nums; }
+.way-mod::before { content: ""; height: 22px; background: #635c4e; mask: url(assets/skull.svg) center / 20px no-repeat; }
+.way-mod:hover { background: var(--hover); }
+.way-mod:hover::before { background: #ffffff; }
+.way-mod[aria-pressed="true"] { color: var(--accent); background: #2a1118; }
+.way-mod[aria-pressed="true"]:hover { background: #3a1620; }
+.way-mod[aria-pressed="true"]::before { background: var(--accent); }
+.divider { display: block; width: 260px; height: 8px; margin: 4px auto 6px; background: var(--divider) center / 100% 100% no-repeat; }
+#way-flags { padding-bottom: 6px; }
+/* Read down, then across. */
+#way-facts { padding: 7px 14px 8px; display: grid; grid-template: repeat(var(--rows), 21px) / 1.04fr 1fr; grid-auto-flow: column; column-gap: 26px; background: var(--bar); border-top: 1px solid var(--rule); font: 400 15.5px/21px "Alegreya Sans", sans-serif; color: var(--dim); }
+#way-facts p { display: flex; justify-content: space-between; white-space: nowrap; }
+#way-facts b { font-weight: 700; color: #ffffff; font-variant-numeric: lining-nums; }
+#tags p { position: absolute; transform: translateY(-50%); display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; background: var(--bar); border-radius: 4px; color: var(--dim); font: 400 15px/28px "Alegreya Sans", sans-serif; white-space: nowrap; }
+#tags b { font-size: 18px; font-weight: 700; color: #ffffff; }
+#tags .best b { color: var(--accent); }
+#tags img { width: 22px; height: 22px; }
+#mark { position: absolute; inset: 0; background: rgb(0 0 0 / 0.45); cursor: crosshair; overflow: hidden; }
+#mark.drawn { background: transparent; }
+#box { position: absolute; border: 2px solid var(--accent); box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.45); }
+#mark-help { position: absolute; right: 6%; top: 30%; width: 340px; padding: 18px 20px 20px; display: grid; gap: 10px; background: var(--bg); border: 1px solid var(--edge); color: #e8e8e8; font: 400 17px/22px "Alegreya Sans", sans-serif; cursor: default; }
+#mark-help h2 { font: 700 23px/28px "Alegreya SC", serif; color: #ffffff; }
+#mark-help b { font-weight: 700; color: #ffffff; }
+#mark-next { color: var(--dim); }
+#mark-save { min-height: 44px; background: var(--accent); color: #1a0509; font-weight: 700; text-align: center; }
+
+#currency { position: absolute; width: 344px; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--edge); color: #e4e0d6; font: 500 15px/20px "Alegreya Sans", sans-serif; }
+#currency header { flex: none; height: 38px; padding: 0 7px 0 14px; display: flex; align-items: center; background: var(--bar); font: inherit; }
+#currency h2 { flex: 1; text-align: left; font: 700 18px/20px "Alegreya Sans SC", sans-serif; }
+#currency-age { font-size: 14px; color: var(--dim); }
+#fold { width: 26px; height: 26px; margin-left: 8px; display: grid; place-items: center; }
+#fold:hover { background: var(--hover); }
+#fold i { width: 9px; height: 9px; border: solid var(--dim); border-width: 2px 0 0 2px; transform: translateX(2px) rotate(-45deg); }
+#currency.behind { visibility: hidden; }
+#currency.right #fold { transform: scaleX(-1); } /* on the other side of the card, so it folds the other way */
+#currency.folded { width: 28px; }
+#currency.folded header { padding: 0; }
+#currency.folded #fold { margin: 0; height: 38px; }
+#currency.folded #fold i { transform: translateX(-2px) rotate(135deg); }
+#currency.folded :is(h2, #currency-age, #narrow, #kinds, #currency-rows) { display: none; }
+#how { flex: none; padding: 0 14px 8px; font-size: 14px; line-height: 18px; color: var(--dim); }
+#how b { font-weight: 700; color: var(--accent); }
+#currency.alone #fold { display: none; }
+#currency.alone header { padding-right: 14px; }
+#narrow { flex: none; display: flex; gap: 6px; margin: 8px 10px; }
+#kind-now { flex: none; min-width: 132px; padding-left: 7px; gap: 7px; }
+#kind-now span { flex: 1; text-align: left; }
+:is(#kinds, #kind-now) .what { flex: none; width: 22px; height: 22px; object-fit: contain; }
+#kinds { position: absolute; z-index: 1; top: 77px; left: 10px; right: 10px; padding: 4px 0 6px; display: grid; grid-template-columns: 1.25fr 1fr; border: 1px solid var(--edge); background: var(--bg); box-shadow: 0 6px 16px rgb(0 0 0 / 0.7); }
+#kinds h3 { padding: 4px 12px 3px; font: 500 14px/18px "Alegreya Sans SC", sans-serif; color: var(--gold); }
+#kinds div + div { border-left: 1px solid var(--rule); }
+#kinds button { display: flex; align-items: center; gap: 8px; width: 100%; height: 27px; padding: 0 12px 1px 10px; }
+#kinds button[aria-pressed="true"] { color: #ffffff; font-weight: 700; box-shadow: inset 2px 0 var(--accent); }
+#find { flex: 1; min-width: 0; height: 30px; padding: 0 10px 1px; font: inherit; color: #ffffff; background: var(--bar); border: 1px solid var(--edge); outline: 0; }
+#find::placeholder { color: #8d8678; }
+#find:focus { border-color: var(--accent); }
+#currency-rows { flex: 1; min-height: 0; padding-bottom: 6px; overflow-y: auto; scrollbar-width: none; }
+#currency-rows h3 { padding: 0 14px 2px; font: 500 14px/18px "Alegreya Sans SC", sans-serif; color: var(--gold); }
+#currency-rows p { padding: 8px 14px; color: var(--dim); }
+#currency-rows ul { margin: 0; padding: 0; list-style: none; }
+#currency-rows h3 + ul { margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+#currency-rows li { height: 30px; padding: 0 10px 0 12px; display: grid; grid-template-columns: 24px 1fr auto 44px 44px; gap: 7px; align-items: center; content-visibility: auto; }
+#currency-rows li:hover { background: var(--hover); }
+.what { width: 24px; height: 24px; object-fit: contain; }
+.called { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cost { grid-column: 3; display: flex; align-items: center; gap: 3px; font-weight: 700; color: #ffffff; }
+.rough .cost { font-weight: 500; color: var(--dim); }
+.cost img { width: 18px; height: 18px; }
+#currency-rows li > svg { grid-column: 4; width: 44px; height: 18px; overflow: visible; fill: none; stroke: var(--way); }
+#currency-rows li > svg path { stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.week, .star { grid-column: 5; grid-row: 1; justify-self: end; }
+.week { font-size: 14px; color: var(--way); }
+.star { width: 30px; height: 30px; margin-right: -7px; display: grid; place-items: center; opacity: 0; }
+.star svg { width: 16px; height: 16px; fill: none; stroke: var(--gold); stroke-width: 1.8; }
+.star[aria-pressed="true"] svg { fill: var(--gold); }
+#currency-rows li:hover .star, .star:focus-visible { opacity: 1; }
+#currency-rows li:is(:hover, :has(.star:focus-visible)) .week { visibility: hidden; } /* a see-through one would lie over the star and take its clicks */

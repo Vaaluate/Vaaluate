@@ -1,0 +1,9 @@
+[package]
+name = "vaaluate-link"
+version.workspace = true
+description = "Vaaluate Browser Link"
+edition = "2021"
+license = "MIT"
+
+[build-dependencies]
+tauri-winres = "0.3"

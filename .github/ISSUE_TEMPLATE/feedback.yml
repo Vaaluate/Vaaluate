@@ -1,0 +1,28 @@
+name: Feedback
+description: A problem, a price that looks wrong, or an idea for Vaaluate
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like to tell us?
+      description: An idea, or something that went wrong. For a problem, say what you did and what happened. A screenshot helps, and you can drag it in here. Hide your character and account name first if you'd rather not share them, because this page is public.
+    validations:
+      required: true
+  - type: textarea
+    id: item
+    attributes:
+      label: Which item was it?
+      description: If it's about an item, hover over it in the game, press Ctrl+C and paste it here.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Vaaluate version
+      description: Shown in Settings, under About.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11

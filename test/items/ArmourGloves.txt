@@ -1,0 +1,28 @@
+Item Class: Gloves
+Rarity: Rare
+Soul Hand
+Massive Mitts
+--------
+Quality: +20% (augmented)
+Armour: 518 (augmented)
+--------
+Requires: Level 80, 68 (augmented) Str
+--------
+Sockets: S 
+--------
+Item Level: 82
+--------
+18% increased Armour, Evasion and Energy Shield (rune)
+--------
+{ Prefix Modifier "Impenetrable" (Tier: 1) — Defences, Armour }
++179(160-180) to Armour
+{ Prefix Modifier "Rapturous" (Tier: 1) — Life }
++148(145-159) to maximum Life
+{ Desecrated Prefix Modifier "Teal" (Tier: 4) — Mana }
++74(70-79) to maximum Mana
+{ Suffix Modifier "of the Prism" (Tier: 1) — Defences, Armour, Elemental }
++42(39-43)% of Armour also applies to Elemental Damage
+{ Suffix Modifier "of the Apt" (Tier: 2) }
+30% reduced Attribute Requirements
+{ Suffix Modifier "of the Wrestler" (Tier: 3) — Attribute }
++26(25-27) to Strength

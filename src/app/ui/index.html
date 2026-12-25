@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vaaluate</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="../main.js"></script>
+</head>
+<body>
+<svg id="filters" aria-hidden="true">
+  <!-- The game's pictures come with a soft black shadow. This hides pixels that are both dark and see-through, and keeps coloured glows. -->
+  <filter id="no-shadow" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
+    <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0.8 0.8 0.8 3 -0.9" result="solid"/>
+    <feComposite in="SourceGraphic" in2="solid" operator="in"/>
+  </filter>
+</svg>
+<template id="about"><svg viewBox="0 0 20 15" role="img" aria-label="About"><path d="M1.5 5.2C4 1.6 7 1.6 10 3.7s6 2.1 8.5-1.5M1.5 12.6C4 9 7 9 10 11.1s6 2.1 8.5-1.5"/></svg></template>
+<template id="swap"><svg viewBox="0 0 20 16" role="img" aria-label="for"><path d="M2 5H18M14 1.5L18 5M18 11H2M6 14.5L2 11"/></svg></template>
+<main id="card" hidden>
+  <p id="rate">
+    <span id="rate-text"><img src="assets/divine.png" alt=""> 1 divine = <img src="assets/exalted.png" alt=""> <b id="rate-amount"></b> exalted</span>
+    <span id="rate-age"></span>
+    <button id="unmove" type="button" title="Back to the usual place" aria-label="Back to the usual place" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9a6.2 6.2 0 1 1 1.6 5M4 4.5V9h4.5"/></svg></button>
+    <button id="pin" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5h6M8 2.5v5l-2.5 3h9L12 7.5v-5M10 10.5v7"/></svg></button>
+  </p>
+  <header><h1 id="name"></h1></header>
+  <div id="body">
+    <div id="panel" aria-hidden="true"></div>
+    <div id="lines">
+      <div id="facts"><p id="sub"></p><p id="kind"></p><p id="level">Item level: <b></b></p><div id="fact-lines"></div></div>
+      <div id="mod-lines"></div>
+      <p id="flags" class="marks"></p>
+    </div>
+  </div>
+  <div id="guesses" role="group" aria-label="Which unique it could be" hidden></div>
+  <p id="note" hidden></p>
+  <div id="trend" hidden>
+    <p><span id="trend-when"></span><b id="trend-text"></b></p>
+    <div id="graph" aria-hidden="true">
+      <svg viewBox="0 0 100 56" preserveAspectRatio="none">
+        <linearGradient id="fade" x2="0" y2="1"><stop/><stop offset="1"/></linearGradient>
+        <path id="trend-area"/><path id="trend-start"/><path id="trend-line"/>
+      </svg>
+      <i id="trend-day"></i><i id="trend-dot"></i>
+    </div>
+  </div>
+  <div id="modes" role="group" aria-label="Kind of search" hidden></div>
+  <footer>
+    <div id="worth" hidden><img id="picture" alt="" hidden><div id="worth-text" role="status"></div></div>
+    <div id="single"><div id="price" role="status"><strong id="amount" class="amount"></strong><img id="icon" alt=""></div><span id="detail" role="status"></span></div>
+  </footer>
+  <button id="again" type="button" hidden>Search again</button>
+  <div id="tail">
+    <button id="listings-toggle" type="button" aria-expanded="false" aria-controls="listings" hidden><span></span><i></i></button>
+    <button id="db" type="button" hidden>PoE2DB</button>
+    <button id="wiki" type="button" hidden>Wiki</button>
+    <button id="trade" type="button">Trade site</button>
+  </div>
+  <div id="listings-box" hidden>
+    <div id="listing-types"><button id="listing-type" type="button" aria-expanded="false" aria-controls="listing-choices"></button><div id="listing-choices" role="group" aria-label="Which listings to search" hidden></div></div>
+    <div id="listings"></div>
+  </div>
+  <button id="new" type="button" hidden><span id="new-text"></span> <u>Update</u></button>
+</main>
+<aside id="currency" aria-label="Prices" hidden>
+  <header><h2>Prices</h2><span id="currency-age"></span><button id="fold" type="button" aria-label="Price list" aria-controls="currency-rows"><i></i></button></header>
+  <div id="narrow"><button id="kind-now" type="button" aria-expanded="false" aria-controls="kinds">Currency</button><input id="find" type="text" placeholder="Search everything" aria-label="Search everything" autocomplete="off" spellcheck="false"></div>
+  <div id="kinds" role="group" aria-label="What to list" hidden></div>
+  <p id="how" hidden>To price an item, hover over it and press <b id="how-key"></b></p>
+  <div id="currency-rows"></div>
+</aside>
+<section id="way" aria-label="Waystone" hidden>
+  <header id="way-head"><h1 id="way-name"></h1></header>
+  <p id="way-says" role="status"></p>
+  <div id="way-mods"></div>
+  <p id="way-flags" class="marks"></p>
+  <div id="way-facts"></div>
+</section>
+<section id="mark" hidden>
+  <div id="box"></div>
+  <div id="mark-help">
+    <h2>Mark the rune window</h2>
+    <p>Drag a box around the whole Runeshape Combinations window. Vaaluate only ever reads text inside this box, and only when you press <b id="mark-key"></b>.</p>
+    <p id="mark-next">You only do this once.</p>
+    <button id="mark-save" type="button" hidden>Save this box</button>
+  </div>
+</section>
+<div id="tags" role="status" hidden></div>
+<aside id="peek" role="tooltip" hidden></aside>
+</body>
+</html>

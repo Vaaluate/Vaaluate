@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Vaaluate",
+  "version": "0.4.7",
+  "identifier": "app.vaaluate",
+  "build": { "frontendDist": "../src" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://web.poecdn.com; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost" }
+  },
+  "bundle": { "icon": ["icons/icon.ico", "icons/icon.png"] }
+}

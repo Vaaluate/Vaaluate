@@ -1,0 +1,97 @@
+# How it all works
+
+## When you press the key
+
+Vaaluate only listens for its keys while you're in the game. When you press the price key, it does the same as you pressing `Ctrl+C` on the item, which is how the game lets you copy one. It does that once.
+
+That gives it the item as text: the name, the base, the mods, their tiers and what they could have rolled. Whatever you'd copied before goes back afterwards.
+
+Then it draws the card on top of the game. If it's a rare, it waits for you to press **Search**, because most rares aren't worth looking up. Anything else gets priced straight away.
+
+## What it searches for
+
+If you searched for every mod on a rare, you'd usually find nothing, because hardly anyone sells one with the same mods. So it picks up to four things that people tend to pay for:
+
+- The damage per second on a weapon, or the armour, evasion or energy shield on armour.
+- Mods like life, resistances, movement speed and skill levels. The better the tier, the more likely it gets picked.
+
+Things like light radius and stun normally get left out.
+
+It starts from your own rolls. If fewer than three items match, it asks for a bit less, and the card tells you. If more than 500 match, it adds another good mod or two, because the cheapest of 500 doesn't say much about yours.
+
+Uniques are searched by name, with rolls at least as good as yours. If that finds too few, it only looks at your good rolls.
+
+You can change any of it yourself on the card.
+
+## How it gets to a price
+
+It looks at the ten cheapest listings and turns them all into one currency. Each seller only counts once, even if they've listed five of the same thing.
+
+If one or two are far cheaper than the rest, it skips them, because they're usually bait or a mistake. Then it takes the middle price of the five cheapest that are left.
+
+When there are only a few sellers, or their prices are all over the place, the card says it's a rough guess.
+
+These are the prices people are asking. There's no way to see what an item actually sold for.
+
+## Currency
+
+Currency is different, because GGG publishes what players really paid on the Currency Exchange. It comes out an hour at a time, so the price can be a little behind the game.
+
+If hardly anyone traded something in that hour, it uses poe.ninja's average instead. The 7-day graphs are from poe.ninja too. It only asks the trade site if neither of them knows.
+
+## Runeshape prices
+
+This is the only part that looks at your screen. When you press its key, it takes one picture of the box you marked and lets Windows read the words in it. The picture isn't saved or sent anywhere.
+
+It matches those words to a list of rewards and prices them like currency. Finished skill gems aren't sold on the exchange, so it looks those up on the trade site and shows them as "about".
+
+## Waystones
+
+The waystone check doesn't go online at all. It reads the waystone you're hovering over and compares it with the mods you've marked.
+
+It remembers your marks without the numbers, so if you mark "27% less Cooldown Recovery Rate", it'll catch 30% as well.
+
+## The trade site's limits
+
+The trade site only lets you search so many times in a few minutes, and it says how many with every answer. Vaaluate keeps count and leaves a fifth of that spare, in case you're using the site yourself.
+
+If you check the same item again within ten minutes, it uses the first answer. If you've run out of searches, it tells you how long to wait, and it doesn't keep trying in the background.
+
+## Why it's small
+
+The installer is about 3 MB, because the card is drawn with WebView2, which already comes with Windows 11.
+
+WebView2 is also what uses most of the memory. So Vaaluate only starts it when the game or Settings is open, tells it to use less when you haven't checked anything for 30 seconds, and closes it a minute after you quit. Then it's just the icon in the system tray.
+
+## Discord and your browser
+
+Both of these are off unless you turn them on.
+
+Discord status follows the game's log to find your class, level and zone, and passes those to Discord on your PC. It ignores your chat, and it never sends any names.
+
+If you search through your browser, a small extension does the searching there, so the trade site knows you're signed in. Your login stays in the browser.
+
+## The code
+
+| Folder | What it does |
+|---|---|
+| `src/core` | Reads items, picks the search and works out prices |
+| `src/app` | The card, the price list, the waystone screen and Settings |
+| `src-tauri` | The Windows program: keys, tray, overlay and updates |
+| `extension` | The optional browser extension |
+| `src/data` | Items, mods, tiers and runes, made by the `build-` scripts in `scripts` |
+
+## Building and testing
+
+The tests need Node 22 and nothing else:
+
+    npm test
+    npm run check -- test/items/NewExplicitTypeDefinitions.txt --dry
+
+The second one shows what it would search for, without sending anything.
+
+To build the installer on Linux, you need Rust with the `x86_64-pc-windows-gnu` target, mingw-w64, NSIS, Python 3 and zip:
+
+    sh scripts/build-windows.sh OUT_FOLDER
+
+`Vaaluate.exe --demo` shows the card with made-up prices, without the game.

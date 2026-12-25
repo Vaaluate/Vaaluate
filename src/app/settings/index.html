@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vaaluate settings</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="settings.js"></script>
+</head>
+<body>
+<nav role="tablist" aria-label="Settings" aria-orientation="vertical">
+  <button type="button" role="tab" id="tab-general" aria-controls="general">General</button>
+  <button type="button" role="tab" id="tab-hotkeys" aria-controls="hotkeys">Hotkeys</button>
+  <button type="button" role="tab" id="tab-dev" aria-controls="dev">Dev tools</button>
+  <button type="button" role="tab" id="tab-about" aria-controls="about">About</button>
+</nav>
+<main>
+  <div role="tabpanel" id="general" aria-labelledby="tab-general" hidden>
+    <section>
+      <h2>Prices</h2>
+      <div class="row"><label for="league">League</label><select id="league"></select></div>
+      <div class="row"><label for="margin">Include lower rolls</label><select id="margin"><option value="5">Up to 5%</option><option value="10">Up to 10%</option><option value="20">Up to 20%</option></select></div>
+      <div class="row"><label for="size">Card size</label><select id="size"><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option></select></div>
+    </section>
+    <section>
+      <h2>Vaaluate</h2>
+      <label class="row"><span>Discord Rich Presence</span><input type="checkbox" role="switch" data-switch="discord"></label>
+      <label class="row"><span>Open on startup</span><input type="checkbox" role="switch" data-switch="open_on_startup"></label>
+      <label class="row"><span>Check for updates automatically<small id="update" role="status"></small></span><input type="checkbox" role="switch" data-switch="check_updates"></label>
+      <button type="button" class="plain" id="check"></button>
+    </section>
+  </div>
+  <div role="tabpanel" id="hotkeys" aria-labelledby="tab-hotkeys" hidden>
+    <section>
+      <h2>Hotkeys</h2>
+      <div class="row"><span id="l-hotkey">Price check an item</span><button type="button" class="key" data-key="hotkey" aria-labelledby="l-hotkey k-hotkey"><span id="k-hotkey"></span></button></div>
+      <div class="row"><span id="l-rewards">Runeshape prices</span><button type="button" class="key" data-key="rewards_hotkey" aria-labelledby="l-rewards k-rewards"><span id="k-rewards"></span></button></div>
+      <div class="row"><span id="l-waystone">Waystone check</span><button type="button" class="key" data-key="waystone_hotkey" aria-labelledby="l-waystone k-waystone"><span id="k-waystone"></span></button></div>
+      <p id="key-note" class="note" role="status"></p>
+    </section>
+    <section>
+      <h2>Runeshape prices</h2>
+      <div class="row"><span>Rune window box</span><span id="area">Not marked yet</span><button type="button" class="plain" id="forget">Mark again</button></div>
+    </section>
+  </div>
+  <div role="tabpanel" id="dev" aria-labelledby="tab-dev" hidden>
+    <section>
+      <h2>Trade site sign-in</h2>
+      <label class="row"><span>Search through your browser</span><input type="checkbox" role="switch" data-switch="browser_search"></label>
+      <div id="browser" hidden>
+        <div id="browser-now" role="status"><p id="browser-link"></p><p id="browser-account"></p></div>
+        <ol id="browser-steps">
+          <li>In Chrome, Edge, Brave or Vivaldi, open the Extensions page and turn on <b>Developer mode</b>.</li>
+          <li>Choose <b>Load unpacked</b> and pick this folder: <button type="button" id="folder">Open the folder</button></li>
+          <li>Sign in at pathofexile.com in that browser, and keep it open while you play.</li>
+        </ol>
+        <p class="warn">Searches then run as your Path of Exile account. Your login stays in the browser, and neither Vaaluate nor the extension reads it. The trade site isn't officially open to apps like this one, so use it at your own risk.</p>
+      </div>
+    </section>
+    <section>
+      <h2>Trade site log</h2>
+      <label class="row"><span>Log trade site requests</span><input type="checkbox" role="switch" data-switch="trade_log"></label>
+    </section>
+  </div>
+  <div role="tabpanel" id="about" aria-labelledby="tab-about" hidden>
+    <section>
+      <h2>Vaaluate</h2>
+      <p id="version"></p>
+    </section>
+    <section>
+      <h2>Help</h2>
+      <button type="button" class="plain" id="report">Submit Feedback here</button>
+    </section>
+    <p class="fine">Not affiliated with or endorsed by Grinding Gear Games.</p>
+  </div>
+  <p id="problem" role="alert" hidden></p>
+</main>
+</body>
+</html>

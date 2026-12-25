@@ -1,0 +1,1 @@
+{ "identifier": "main", "description": "The card and the Settings window may listen for events and call this app's own commands. Nothing else.", "windows": ["main", "settings"], "permissions": ["core:event:allow-listen"] }

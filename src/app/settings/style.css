@@ -1,0 +1,51 @@
+@font-face { font-family: "Alegreya Sans"; font-weight: 400; src: url(../ui/assets/alegreya-sans-latin-400-normal.woff2); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 700; src: url(../ui/assets/alegreya-sans-latin-700-normal.woff2); }
+@font-face { font-family: "Alegreya Sans SC"; font-weight: 500; src: url(../ui/assets/alegreya-sans-sc-latin-500-normal.woff2); }
+@font-face { font-family: "Alegreya Sans SC"; font-weight: 700; src: url(../ui/assets/alegreya-sans-sc-latin-700-normal.woff2); }
+@font-face { font-family: "Alegreya SC"; font-weight: 700; src: url(../ui/assets/alegreya-sc-latin-700-normal.woff2); }
+/* The colours of the price card. Red is for what is active or can be pressed. */
+:root { --accent: #ff335f; --bg: #100f0c; --bar: #080706; --hover: #221d14; --rule: #3a2d17; --edge: #5a4522; --dim: #b3ac9d; --gold: #c9a25a; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { height: 100vh; display: flex; background: var(--bg); color: #e8e8e8; font: 400 17px/22px "Alegreya Sans", sans-serif; user-select: none; }
+nav { flex: none; width: 150px; padding: 14px 0; display: flex; flex-direction: column; background: var(--bar); border-right: 1px solid var(--edge); }
+nav button { padding: 11px 18px 12px 15px; border: solid transparent; border-width: 0 0 0 3px; background: none; color: var(--dim); font: 500 18px/21px "Alegreya Sans SC", sans-serif; text-align: left; cursor: pointer; }
+nav button:hover { background: var(--hover); color: #ffffff; }
+nav button[aria-selected="true"] { background: #1c1811; border-color: var(--accent); color: #ffffff; font-weight: 700; }
+nav button:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+main { flex: 1; min-width: 0; padding: 16px 26px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+h2 { margin-bottom: 4px; font: 700 19px/24px "Alegreya SC", serif; color: var(--gold); }
+section + section { margin-top: 13px; padding-top: 13px; background: linear-gradient(90deg, transparent, #7a5c2a 50%, transparent) top / 100% 1px no-repeat; }
+#version, small, .note, .fine { color: var(--dim); }
+.row { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.row + .row { margin-top: 4px; }
+small { display: block; font-size: 15px; line-height: 19px; }
+.note { font-size: 15px; line-height: 19px; min-height: 38px; }
+.note.bad, #problem { color: #ff8ba3; }
+#problem { margin-top: 12px; }
+.fine { margin-top: 16px; font-size: 14px; line-height: 18px; }
+main button, select { flex: none; font: inherit; color: #ffffff; min-height: 36px; padding: 0 14px; background: var(--bar); border: 1px solid var(--edge); cursor: pointer; }
+main button:hover, select:hover { background: var(--hover); }
+main button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+.key { min-width: 150px; font-weight: 700; }
+main .recording { border-color: var(--accent); color: var(--accent); }
+main .go { background: var(--accent); border-color: var(--accent); color: #1a0509; font-weight: 700; }
+main .go:hover { background: #ff5c7f; }
+main button:disabled { opacity: 0.6; cursor: default; }
+select { max-width: 240px; }
+input[role="switch"] { appearance: none; flex: none; width: 46px; height: 26px; border: 1px solid #919191; border-radius: 13px; background: var(--bar); position: relative; cursor: pointer; }
+input[role="switch"]::after { content: ""; position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: #c2c2c2; }
+input[role="switch"]:checked { background: var(--accent); border-color: var(--accent); }
+input[role="switch"]:checked::after { left: 24px; background: #ffffff; }
+input:disabled { opacity: 0.4; cursor: default; }
+#browser { margin-top: 6px; font-size: 15px; line-height: 19px; color: var(--dim); }
+#browser-now { color: #ffffff; font-weight: 700; }
+#browser-now p { position: relative; padding-left: 18px; }
+#browser-now p::before { content: ""; position: absolute; left: 1px; top: 6px; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #919191; }
+#browser-now .yes::before { background: #62c98d; border-color: #62c98d; }
+#browser-now .no::before { background: #ff5a78; border-color: #ff5a78; }
+#browser ol { margin: 6px 0 8px; padding-left: 20px; display: grid; gap: 5px; }
+#browser b { color: #ffffff; }
+main #folder { min-height: 0; padding: 0; background: none; border: 0; color: #ffffff; text-decoration: underline; }
+main #folder:hover { color: var(--accent); }
+.warn { margin-top: 6px; padding-left: 10px; border-left: 3px solid var(--accent); color: #e8e8e8; }

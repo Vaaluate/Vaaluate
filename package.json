@@ -1,0 +1,13 @@
+{
+  "name": "vaaluate",
+  "description": "A price-check overlay for Path of Exile 2",
+  "version": "0.4.7",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "check": "node scripts/check-file.mjs",
+    "build-data": "node scripts/build-data.mjs"
+  }
+}
