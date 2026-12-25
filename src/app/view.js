@@ -272,7 +272,7 @@ export function pricesView(book, rate, now, { query = "", kind = "Currency", fav
 }
 
 /**
- * What a stack is worth: { count, asks, unit, amount, each, also, rough }, in the currency the item is traded for most.
+ * What a stack is worth: { count, asks, unit, amount, each, also, rough }, in the currency the item is traded for most, or in exalted if it comes to less than one of that.
  * `asks` is for things the game doesn't count when it copies them, such as fragments.
  * `also` is the same in exalted, or in divine if exalted is what it is traded for and it comes to at least one. Where there is none, `each` is the price of a single one.
  */
@@ -283,15 +283,19 @@ function worthView(price, plan, rates) {
   // The total goes by the price on show wherever that is on the card, so that the sum is right.
   return { ...stack, unit, amount: count > 1 ? short(also ? one * count : Number(each.replaceAll(",", "")) * count) : each, each: also ? null : each, also };
 }
-/** A price on a single short line: in the currency the item is traded for most, or as `priceView` has it. */
-function inOne({ as }, total, rates, tag, count = 1) {
-  return as ? { unit: as.unit, amount: short(as.each * count) } : priceView({ likely: total, low: total, high: total }, rates, tag);
+/** The same on a single short line. */
+function inOne(price, each, rates, tag, count = 1) {
+  const shown = shownAs(price, each, rates, tag, count);
+  return { unit: shown.unit, amount: short(shown.each * count) };
 }
-/** What one costs in the currency it is traded for most, or where that isn't known, divine from one up and exalted below that. */
+/**
+ * What one costs, in the currency to show `count` of them in: the one it is traded for most, or exalted if they come to less than one of that.
+ * Where it isn't known, divine from one up. An Exalted Orb can't be priced in exalted, so few of them are in chaos.
+ */
 function shownAs({ as }, each, rates, tag, count = 1) {
-  if (as) return as;
-  const divine = rates.divine && (tag === "exalted" || (tag !== "divine" && each * count >= rates.divine));
-  return divine ? { unit: "divine", each: each / rates.divine } : { unit: "exalted", each };
+  if (as && as.each * count >= 1) return as;
+  if (tag === "exalted") { const unit = each * count >= rates.divine || !rates.chaos ? "divine" : "chaos"; return rates[unit] ? { unit, each: each / rates[unit] } : { unit: "exalted", each }; }
+  return !as && tag !== "divine" && each * count >= rates.divine ? { unit: "divine", each: each / rates.divine } : { unit: "exalted", each };
 }
 /** Three digits, or more for a large number, so that multiplying it by a stack stays right. */
 const precise = (n) => (n >= 1000 ? Math.round(n) : n >= 100 ? Math.round(n * 10) / 10 : Number(n.toPrecision(3))).toLocaleString("en-GB", { maximumFractionDigits: 9 });
@@ -307,7 +311,7 @@ export function rewardTags(rows, rates) {
     const at = { x: r.x, y: (r.y + r.bottom) / 2 };
     if (!r.price) return { ...at, note: "Checking" };
     if (r.price.none) return { ...at, note: NO_PRICE[r.price.none] };
-    const { unit, amount } = inOne(r.price, r.price.total, rates, null, r.count ?? 1);
+    const { unit, amount } = inOne(r.price, r.price.each, rates, null, r.count ?? 1);
     return { ...at, unit, amount, about: r.price.rough, each: r.count === null, best: r.price.total === best };
   });
 }
