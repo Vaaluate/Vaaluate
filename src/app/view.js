@@ -114,7 +114,7 @@ function factText(key, value) {
 
 /** The item's own numbers that aren't lines of the search, such as its requirements, put in where the game has them. */
 function withFacts(lines, item, plan) {
-  if (!isGear(item)) return lines;
+  if (!isGear(item) || plan.kind !== "search") return lines;
   const has = new Set(plan.filters.map((f) => f.id)), shown = item.facts.filter(({ key, value }) => key !== "Sockets" && !has.has(FACTS[key]) && factText(key, value));
   const fact = ({ key, value }) => ({ block: key === "Requires" || key === "Item Level" ? "needs" : "numbers", text: factText(key, value) });
   const needs = shown.map(fact).filter((f) => f.block === "needs"), numbers = shown.map(fact).filter((f) => f.block === "numbers");

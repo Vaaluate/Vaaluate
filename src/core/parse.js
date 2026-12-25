@@ -1,11 +1,22 @@
 import { STATS, ITEMS, BASE_NAMES, CLASSES } from "./data.js";
 import { marksOf } from "./marks.js";
+import { isTraded } from "./exchange.js";
 
 const num = (s) => Number(s.replace(/,/g, ""));
 const TAGS = { rune: "rune", enchant: "enchant", implicit: "implicit", fractured: "fractured", desecrated: "desecrated", crafted: "crafted" };
 
 export function isItemText(text) {
   return /^(Item Class|Rarity): /.test(text);
+}
+
+/**
+ * The item's text with only its name and what decides its price by name, for when something else on it can't be handled.
+ * Null for an item that is worth what its mods are.
+ */
+export function essentials(text) {
+  const [head, ...rest] = text.split(/^-{8}\r?\n?/m);
+  if (/^Rarity: (Magic|Rare)/m.test(head) || !/^Rarity: /m.test(head)) return null;
+  return [head, ...rest.filter((s) => /^(Corrupted|Twice Corrupted|Mirrored|Unidentified|Stack Size: |Level: )/m.test(s)).map((s) => `${s.split(/\r?\n/).filter((l) => /^(Corrupted|Twice Corrupted|Mirrored|Unidentified|Stack Size: |Level: )/.test(l)).join("\n")}\n`)].join("--------\n");
 }
 
 /** Reads the text the game puts on the clipboard, in the plain (Ctrl+C) or detailed (Ctrl+Alt+C) form. */
@@ -75,7 +86,8 @@ function resolveName(item, names) {
   if (tier) item.tier = Number(tier[1]);
   const row = ITEMS.get(`ITEM|${item.base}`);
   item.tradeTag = row?.tradeTag ?? null;
-  if (item.group === "other" && item.tradeTag) item.group = "currency";
+  // Not everything has a trade site tag, such as the abyssal eyes, but it is all bought and sold by name.
+  if (item.group === "other" && (item.tradeTag || item.rarity === "Currency" || isTraded(item.base))) item.group = "currency";
 }
 
 const PROPS = {

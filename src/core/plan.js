@@ -302,7 +302,7 @@ function quickSearch(item, o) {
   }
   // The player should know when part of the item isn't in the price, whether or not they could have ticked it.
   const untradeable = item.mods.filter((m) => m.type !== "rune" && !statFilter({ ...m, heads: [] }, 0, {}));
-  plan.missed = [...item.unknown, ...untradeable].map((m) => m.text);
+  plan.missed = item.group === "currency" ? [] : [...item.unknown, ...untradeable].map((m) => m.text); // what a rune or a fragment says is the same on every copy
   const settled = item.corrupted || item.mirrored; // its enchant can't be replaced, so it is part of the price
   for (const m of rest) {
     const base = PRIORITY.find(([re]) => re.test(m.ref))?.[1] ?? UNLISTED;

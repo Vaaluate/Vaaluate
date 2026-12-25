@@ -1,5 +1,5 @@
 // Runs in the overlay window: takes an item, prices it, and draws the card. The Rust side does everything outside the window.
-import { parseItem } from "../core/parse.js";
+import { essentials, parseItem } from "../core/parse.js";
 import { marketName, modeFor, planSearch } from "../core/plan.js";
 import { TradeClient, TradeError } from "../core/trade.js";
 import { PriceChecker } from "../core/check.js";
@@ -69,7 +69,9 @@ function askLeague(next) {
 /** Whatever goes wrong with an item, the player is told, because the overlay is already in front of the game. */
 async function check(text) {
   const id = ++job;
-  try { await checkItem(id, text); } catch { if (id === job) { current = null; send({ state: "done", name: "Can't read this item", detail: "Something on this item is new to Vaaluate.", fresh: true }); } }
+  const least = essentials(text);
+  for (const part of [text, least !== text && least]) if (part) try { return await checkItem(id, part); } catch { if (id !== job) return; } // a line that trips it up shouldn't cost the price of something sold by name
+  if (id === job) { current = null; send({ state: "done", name: "Can't read this item", detail: "Something on this item is new to Vaaluate.", fresh: true }); }
 }
 async function checkItem(id, text) {
   if (askLeague(() => check(text))) return;
