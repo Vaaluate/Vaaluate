@@ -36,6 +36,9 @@ export function readReward(text) {
     return hit && { name: hit.name, kind: "gem", count: 1, level: gem[2] ? digits(gem[2]) : null };
   }
   const other = (r) => r.kind !== "gem";
+  // The number goes first, or a long name would take "IX" for a few misread letters of its own.
+  const [, number, name] = NUMBERED.exec(text) ?? [], counted = name && closest(name, other);
+  if (counted) return { name: counted.name, kind: counted.kind, count: digits(number) || null, level: null };
   // Unique rewards have no number in front. Anything else should, so without one the number was missed.
   const bare = closest(text, other);
   if (bare) return { name: bare.name, kind: bare.kind, count: bare.kind === "random" ? 1 : null, level: null };
@@ -44,12 +47,12 @@ export function readReward(text) {
   for (let i = 1; i < words.length; i++) {
     const hit = closest(words.slice(i).join(" "), other);
     if (!hit) continue;
-    const number = /(?:^|\s)([\dIlO|]{1,3})\s?[xX×]$/.exec(words.slice(0, i).join(" "));
-    return { name: hit.name, kind: hit.kind, count: (number && digits(number[1])) || null, level: null };
+    return { name: hit.name, kind: hit.kind, count: null, level: null };
   }
   return null;
 }
-// Screen readers often take 1 and 0 for letters.
+// "3x Chaos Orb", with bits of the rune icons in front or not. Screen readers often take 1 and 0 for letters.
+const NUMBERED = /(?:^|\s)([\dIlO|]{1,3})\s?[xX×]\s+(.+)$/;
 const digits = (s) => Number(s.replace(/[Il|]/g, "1").replace(/O/g, "0"));
 
 /** The one reward this could be, allowing a misread letter or so. Numbers must match, because levels differ in price. */
@@ -78,13 +81,14 @@ function distance(a, b) {
   return row[b.length];
 }
 
-// How the window writes a reward: "3x Chaos Orb" or "Skill Level 20: Rain of Blades". "Unique Ring" has no number.
-const LISTED = /(?:^|\s)[\dIlO|]{1,3}\s?[xX×]\s|\b(?:Skill|Support|Spirit)\b[^:;.]*[:;.]\s/;
-const TITLE = squash("Runeshape Combinations");
+// How the window writes a reward: "3x Chaos Orb" or "Skill Level 20: Rain of Blades". "Unique Ring" has no number. "1x" can come out as "DIX" or "Ixo".
+const LISTED = /(?:^|\s)[\dIilLO|D']{0,3}\s?[xX×]o?\s|\b(?:Skill|Support|Spirit)\b[^:;.]*[:;.]\s/;
+// The title is in a handwritten font that is hard to read, so one of its two words will do.
+const TITLE = [["runeshape", 2], ["combinations", 3]];
 
 /**
  * Every reward in view, with where its text sits. Nothing at all unless the rune window is clearly the one that is open: its title is in
- * view, or at least two rewards are written the way it writes them. Another window in the same place, such as the stash, can show an item's name.
+ * view, or a reward is written the way it writes them. It can list a single one. Another window in the same place, such as the stash, can show an item's name.
  */
 export function readPanel(words) {
   const lines = toLines(words);
@@ -98,6 +102,12 @@ export function readPanel(words) {
   const near = (a, b) => Math.abs(a.right - b.right) < 2 * Math.max(a.bottom - a.y, b.bottom - b.y);
   const lined = found.map((r) => found.filter((o) => near(o, r)));
   const rows = lined.reduce((most, some) => (some.length > most.length ? some : most), []);
-  const title = lines.some((l) => { const text = squash(l.text); return Math.abs(text.length - TITLE.length) <= 4 && distance(text, TITLE) <= 4; });
-  return title || rows.filter((r) => r.listed).length > 1 ? rows.map(({ listed, ...r }) => r) : [];
+  const title = lines.some((l) => squash(l.text).split(" ").some((word) => TITLE.some(([t, off]) => distance(word, t) <= off)));
+  return title || rows.some((r) => r.listed) ? rows.map(({ listed, ...r }) => r) : [];
+}
+
+/** The better of two readings of the same picture: the one that made out more amounts, then more rewards. */
+export function readBest(readings) {
+  const good = (rows) => rows.filter((r) => r.count).length * 100 + rows.length;
+  return readings.map(readPanel).reduce((best, rows) => (good(rows) > good(best) ? rows : best));
 }

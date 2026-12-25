@@ -2,7 +2,7 @@ import { readHour } from "../src/core/exchange.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readReward, readPanel } from "../src/core/rewards.js";
+import { readBest, readReward, readPanel } from "../src/core/rewards.js";
 import { Market, gemQuery } from "../src/core/market.js";
 import { rewardTags } from "../src/app/view.js";
 
@@ -27,6 +27,15 @@ test("an amount it can't read is left open, and a level is never swapped for a n
   assert.equal(read("1x Uncut Skill Gem (Level 99)"), null);
   assert.equal(read("Undiscovered"), null);
 });
+test("a long name doesn't swallow its number", () => {
+  assert.deepEqual(read("IX Warding Rune of Disintegration"), [1, "Warding Rune of Disintegration", null]);
+  assert.deepEqual(read("lx Farrul's Rune of the Hunt"), [1, "Farrul's Rune of the Hunt", null]);
+});
+test("of two readings of the picture, the one with more of the amounts counts", () => {
+  const poor = [...words("DIX Divine Orb", 410, 50), ...words("2x Chaos Orb", 410, 90)], good = [...words("10x Divine Orb", 410, 50), ...words("2x Chaos Orb", 410, 90)];
+  for (const both of [[poor, good], [good, poor], [[], good], [good, []]]) assert.deepEqual(readBest(both).map((r) => r.count), [10, 2]);
+  assert.deepEqual(readBest([[], []]), []);
+});
 test("a tooltip beside a row and loot on the ground are left out", () => {
   const rows = readPanel([
     ...words("Runeshape Combinations", 280, 80), ...words("1x Aldur's Legacy", 410, 135), ...words("1x Olroth's Boon", 410, 394),
@@ -39,7 +48,9 @@ test("nothing is priced unless the rune window is the one that is open", () => {
   const names = (...lines) => readPanel(lines.flatMap(([t, y]) => words(t, 400, y))).map((r) => r.name);
   assert.deepEqual(names(["Arcanist's Etcher", 50], ["Stack Size: 72/20", 80]), [], "hovering an item in the stash");
   assert.deepEqual(names(["Chaos Orb", 50], ["Divine Orb", 90], ["Regal Orb", 130]), [], "a list of names");
-  assert.deepEqual(names(["1x Chaos Orb", 50]), [], "one row could be anything");
+  assert.deepEqual(names(["1x Divine Orb", 50]), ["Divine Orb"], "a list of one, and the title can't be read");
+  assert.deepEqual(names(["Runeshap iret", 10], ["Divine Orb", 50]), ["Divine Orb"], "a title that is half read");
+  assert.deepEqual(names(["DIX Farrul's Rune of Grace", 50], ["Farrul's Rune of the Hunt", 90]), ["Farrul's Rune of Grace", "Farrul's Rune of the Hunt"]);
   assert.deepEqual(names(["Runeshape Cornbinations", 10], ["Chaos Orb", 50]), ["Chaos Orb"], "the title settles it");
   assert.deepEqual(names(["3x Chaos Orb", 50], ["Skill Level 20: Triskelion Cascade", 90], ["Regal Orb", 130]), ["Chaos Orb", "Triskelion Cascade", "Regal Orb"], "so do two rows, for a box without the title");
 });

@@ -228,11 +228,36 @@ fn reward_check(app: &AppHandle) {
     };
     let part = game::Area { x: area.x + m.x as i32, y: area.y + m.y as i32, w: m.w, h: m.h };
     let read = game::picture(&part).ok_or("Windows wouldn't give a picture of the rune window.".to_string())
-        .and_then(|pixels| game::read_words(&pixels, &part));
-    let (words, error) = match read { Ok(w) => (w, None), Err(e) => (vec![], Some(e)) };
-    let words: Vec<_> = words.into_iter().map(|w| Word { x: w.x + m.x as f32, y: w.y + m.y as f32, ..w }).collect();
-    let _ = app.emit("rewards", serde_json::json!({ "words": words, "error": error }));
+        .and_then(|pixels| {
+            // Small text comes out better enlarged, and some of it worse, so the same picture is read both ways.
+            let (large, size) = doubled(&pixels, &part);
+            let (plain, large) = std::thread::scope(|s| {
+                let large = s.spawn(|| game::read_words(&large, &size));
+                (game::read_words(&pixels, &part), large.join())
+            });
+            let large = large.ok().and_then(Result::ok).unwrap_or_default().into_iter().map(|w| Word { x: w.x / 2.0, y: w.y / 2.0, w: w.w / 2.0, h: w.h / 2.0, ..w }).collect();
+            Ok([plain?, large])
+        });
+    let (readings, error) = match read { Ok(r) => (r, None), Err(e) => (Default::default(), Some(e)) };
+    let readings = readings.map(|words: Vec<Word>| words.into_iter().map(|w| Word { x: w.x + m.x as f32, y: w.y + m.y as f32, ..w }).collect::<Vec<_>>());
+    let _ = app.emit("rewards", serde_json::json!({ "readings": readings, "error": error }));
     show_over(app, &win, target, &area);
+}
+
+/// The picture at twice its size, with the new pixels blended from their neighbours. Four bytes a pixel.
+fn doubled(pixels: &[u8], area: &game::Area) -> (Vec<u8>, game::Area) {
+    let (w, h) = (area.w as usize, area.h as usize);
+    let mut out = vec![0; pixels.len() * 4];
+    if pixels.len() == w * h * 4 {
+        for (i, to) in out.iter_mut().enumerate() {
+            let (at, channel) = (i / 4, i % 4);
+            let (x, y) = (at % (w * 2), at / (w * 2));
+            let near = |x: usize, y: usize| pixels[(y.min(h - 1) * w + x.min(w - 1)) * 4 + channel] as u16;
+            let (a, b, c, d) = (x / 2, y / 2, x.div_ceil(2), y.div_ceil(2));
+            *to = ((near(a, b) + near(c, b) + near(a, d) + near(c, d)) / 4) as u8;
+        }
+    }
+    (out, game::Area { w: area.w * 2, h: area.h * 2, ..*area })
 }
 
 /// One word on the screen and where it is, in pixels from the corner of the part that was read.

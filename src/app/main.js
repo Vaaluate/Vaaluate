@@ -4,7 +4,7 @@ import { marketName, modeFor, planSearch } from "../core/plan.js";
 import { TradeClient, TradeError } from "../core/trade.js";
 import { PriceChecker } from "../core/check.js";
 import { Market } from "../core/market.js";
-import { readPanel } from "../core/rewards.js";
+import { readBest } from "../core/rewards.js";
 import { guessesView, kindsView, leagueView, pageOf, pagesOf, pricesView, readyView, waitsForSearch, rateView, resultView, rewardTags, searchView, trendView, waystoneView, withChoices } from "./view.js";
 import { demoFetch } from "./demo.js";
 import * as ui from "./ui/ui.js";
@@ -158,15 +158,15 @@ function checkWaystone({ text, key }) {
   ui.showWaystone(waystone || null, key);
 }
 
-/** `words` is what Windows read inside the marked box for this one key press. */
-async function checkRewards({ words, error }) {
+/** `readings` is what Windows made out inside the marked box for this one key press: once as it is, and once with the same picture enlarged. */
+async function checkRewards({ readings, error }) {
   const id = ++job;
-  if (askLeague(() => checkRewards({ words, error }))) return;
+  if (askLeague(() => checkRewards({ readings, error }))) return;
   current = null;
   const say = (name, detail) => ui.show({ state: "done", name, detail, fresh: true });
   if (error) return say("Can't read the screen", error);
-  const rows = readPanel(words);
-  if (!rows.length) return say("The rune window isn't open", "Open Runeshape Combinations, then press again. If it is open, mark it again in Settings, with its title inside the box.");
+  const rows = readBest(readings);
+  if (!rows.length) return say("No rewards found", "Open Runeshape Combinations, then press again. If it is open, mark it again in Settings, with its title inside the box.");
   const scaled = rows.map((r) => ({ ...r, x: r.x / devicePixelRatio, y: r.y / devicePixelRatio, bottom: r.bottom / devicePixelRatio }));
   const update = (priced, rates) => id === job && (ui.showTags(rewardTags(priced, rates)), true);
   update(scaled, {});

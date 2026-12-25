@@ -536,7 +536,7 @@ export function showTags(tags) {
     const e = el("p", t.best ? "best" : "");
     if (t.amount) {
       const orb = Object.assign(el("img"), { src: `assets/${t.unit}.png`, alt: ORBS[t.unit] });
-      e.append(...(t.about ? [el("span", "", "about")] : []), el("b", "", t.amount), orb, ...(t.each ? [el("span", "", "each")] : []));
+      e.append(el("b", "", `${t.about ? "~" : ""}${t.amount}`), orb, ...(t.each ? [el("span", "", "each")] : []));
     } else e.append(el("span", "", t.note));
     e.style.right = `${innerWidth - t.x + 8}px`;
     e.style.top = `${t.y}px`;
