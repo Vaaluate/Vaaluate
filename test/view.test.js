@@ -6,7 +6,7 @@ import { planSearch, toQuery } from "../src/core/plan.js";
 import { TradeClient } from "../src/core/trade.js";
 import { PriceChecker } from "../src/core/check.js";
 import { readListedItem } from "../src/core/listing.js";
-import { dangerKey, kindsView, pricesView, pageOf, searchView, guessesView, headView, priceView, linesView, listingTypesView, listingsView, modesView, noteView, rateView, readyView, resultView, waitsForSearch, waystoneView, trendView, wayOf, withChoices } from "../src/app/view.js";
+import { dangerKey, kindsView, pricesView, pageOf, searchView, guessesView, headView, priceView, linesView, listingsView, modesView, noteView, rateView, readyView, resultView, waitsForSearch, waystoneView, trendView, wayOf, withChoices } from "../src/app/view.js";
 import { pictureOf } from "../src/core/pictures.js";
 import { demoFetch } from "../src/app/demo.js";
 
@@ -132,13 +132,13 @@ test("every mod is listed as it is on the item, in the game's order, with totals
 });
 test("currency shows what the stack is worth in divine from one divine up, and in exalted below that", () => {
   const v = (likely, stack, more) => resultView({ item: item("UncutSkillGem"), plan: { kind: "exchange", tag: "chaos", stack }, rates: { exalted: 1, divine: 280 }, price: { likely, low: likely, high: likely, ...more } }).worth;
-  assert.deepEqual(v(145.5, 1), { count: "1", many: false, unit: "exalted", amount: "145.5", each: "145.5", also: null, rough: false });
-  assert.deepEqual(v(792, 3), { count: "3", many: true, unit: "divine", amount: "8.49", each: null, also: { unit: "exalted", amount: "2,376" }, rough: false });
+  assert.deepEqual(v(145.5, 1), { count: "1", many: false, asks: false, unit: "exalted", amount: "145.5", each: "145.5", also: null, rough: false });
+  assert.deepEqual(v(792, 3), { count: "3", many: true, asks: false, unit: "divine", amount: "8.49", each: null, also: { unit: "exalted", amount: "2,376" }, rough: false });
   const few = v(13.41, 20); // the sum on the card has to be right
   assert.deepEqual([few.unit, few.each, few.amount], ["exalted", "13.4", "268"]);
   const paid = v(13.41, 297, { inDivine: 0.04 }); // what players pay in divine beats working it out from exalted
   assert.deepEqual([v(13.41, 297).amount, paid.amount, paid.also.amount], ["14.2", "11.9", "3,326"]);
-  assert.deepEqual(v(4.9, 1, { confidence: "low" }), { count: "1", many: false, unit: "exalted", amount: "4.9", each: "4.9", also: null, rough: true });
+  assert.deepEqual(v(4.9, 1, { confidence: "low" }), { count: "1", many: false, asks: false, unit: "exalted", amount: "4.9", each: "4.9", also: null, rough: true });
   assert.equal(v(null, 5), null);
 });
 test("one short note, about what matters most for the price", () => {
@@ -192,11 +192,6 @@ test("an unidentified unique offers the uniques it could be", () => {
   assert.deepEqual(guessesView(gearless()), []);
 });
 const gearless = () => item("UnidentifiedBase");
-test("listing types go to the trade site in its own words", () => {
-  const plan = planSearch(item("RareItem"), { status: "online" });
-  assert.equal(toQuery(plan).query.status.option, "online");
-  assert.deepEqual(listingTypesView(plan).filter((t) => t.on).map((t) => t.label), ["In person"]);
-});
 test("a trend has a point and a sentence for each day", () => {
   const seen = (changes) => trendView({ points: changes.map((change, i) => ({ ago: changes.length - 1 - i, change })) });
   assert.deepEqual(seen([0, -2.66, 1430.4, 0.04, 5]).points.map((p) => p.text), ["Starting price", "\u22122.7%", "+1,430%", "0%", ""]);
@@ -416,3 +411,11 @@ test("elemental damage on a listing says which kind it is", () => {
   const { properties } = readListedItem({ typeLine: "Bow", properties: [{ name: "Bow" }, { name: "[ElementalDamage|Elemental Damage]", values: [["27-36", 4], ["9-13", 5]] }, { name: "Physical Damage", values: [["36-61", 1]] }] });
   assert.deepEqual(properties.slice(1), ["Elemental Damage: 27-36 (fire), 9-13 (cold)", "Physical Damage: 36-61"]);
 });
+
+test("what the game doesn't count when it copies it asks the player how many there are", () => {
+  const seen = (more) => { const i = parseItem(`Item Class: Map Fragments\nRarity: Normal\nAn Audience with the King\n--------\n${more}On the edge of existence, he watches with ire.\n`), plan = planSearch(i); return resultView({ item: i, plan, rates: { exalted: 1, divine: 344 }, price: { likely: 178.9, low: 178.9, high: 178.9 } }).worth; };
+  assert.deepEqual([seen("").count, seen("").asks], ["1", true]);
+  const nine = seen("Stack Size: 9/10\n--------\n");
+  assert.deepEqual([nine.count, nine.asks, nine.amount, nine.unit, nine.also.amount], ["9", false, "4.68", "divine", "1,610"]);
+});
+test("searches only look at instant buyout", () => assert.equal(toQuery(planSearch(item("RareItem"))).query.status.option, "securable"));

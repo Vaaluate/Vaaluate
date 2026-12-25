@@ -79,7 +79,7 @@ function draw() {
   $("detail").textContent = p && view.state === "loading" ? "" : view.detail; // the last price fades instead
   $("trade").hidden = !view.url;
   drawListings();
-  $("tail").hidden = $("trade").hidden && $("listings-toggle").hidden && $("listing-types").hidden && !view.pages;
+  $("tail").hidden = $("trade").hidden && $("listings-toggle").hidden && !view.pages;
   $("db").hidden = $("wiki").hidden = !view.pages;
   showChanged();
   card.classList.toggle("quiet", !p); card.classList.toggle("ready", view.state === "ready");
@@ -137,11 +137,25 @@ function drawWorth() {
   if (!fixed) return;
   if (!w) return $("worth-text").replaceChildren(el("p", "says", view.detail));
   const sign = (id) => $(id).content.cloneNode(true);
-  const big = el("p", "big", ...(w.many ? [el("em", "", w.count), sign("swap")] : []), el("strong", "", ...(w.rough ? [sign("about")] : []), w.amount), orb(w.unit));
+  const big = el("p", "big", w.asks ? countBox(w.count) : el("em", "", w.count), sign("swap"), el("strong", "", ...(w.rough ? [sign("about")] : []), w.amount), orb(w.unit));
   const also = w.also ? [el("i", "", "="), w.also.amount, orb(w.also.unit)] : [];
   const small = w.many && w.each ? [`${w.count} × ${w.each}`] : also;
+  const typing = document.activeElement?.id === "count", caret = document.activeElement?.selectionStart;
   $("worth-text").replaceChildren(big, ...(small.length ? [el("p", "small", ...small)] : []));
   for (let px = 38; px > 20 && big.scrollWidth > big.clientWidth; ) big.style.fontSize = `${--px}px`;
+  if (typing) { $("count").focus({ preventScroll: true }); $("count").setSelectionRange(caret, caret); }
+}
+/** Some things pile up in the stash, but the game copies them as a single one. The player can type how many there are. */
+function countBox(count) {
+  const box = Object.assign(el("input"), { id: "count", type: "text", inputMode: "numeric", value: count.replace(/,/g, ""), maxLength: 5, ariaLabel: "How many you have", title: "Type how many you have", autocomplete: "off", spellcheck: false });
+  const fit = () => { box.style.width = `calc(${Math.max(1, box.value.length)}ch + 14px)`; };
+  box.oninput = () => { box.value = box.value.replace(/\D/g, ""); if (Number(box.value) > 0) act.setCount(Number(box.value)); else fit(); };
+  box.onfocus = () => box.select();
+  box.onpointerdown = box.onmousedown = (e) => { if (document.activeElement !== box) { e.preventDefault(); box.focus(); } };
+  box.onblur = () => { if (!(Number(box.value) > 0) && box.isConnected) drawWorth(); };
+  box.onkeydown = (e) => { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); box.blur(); } }; // the next Esc closes the card
+  fit();
+  return box;
 }
 
 /** Keeps every line in the middle of the card, by leaving as much room on both sides as the wider of its tier and its tag needs. */
@@ -321,16 +335,10 @@ function markTags(marks = []) {
 function drawListings() {
   const rows = view.listings ?? [];
   endPeek();
-  const types = view.listingTypes ?? [];
   $("listings-toggle").hidden = !rows.length;
-  // With no listings there is nothing to open, but the player can still look at other kinds.
-  if (rows.length) $("listings-box").prepend($("listing-types")); else $("tail").prepend($("listing-types"));
   $("listings-toggle").ariaExpanded = String(listingsOpen);
   $("listings-toggle").firstElementChild.replaceChildren("Listings", el("em", "", view.total > rows.length ? `${rows.length} of ${view.total.toLocaleString("en-GB")}` : rows.length === 1 ? "only 1" : `all ${rows.length}`));
   $("listings-box").hidden = $("listings-toggle").hidden || !listingsOpen;
-  $("listing-types").hidden = !types.length || (!rows.length && view.state !== "done");
-  $("listing-type").textContent = types.find((t) => t.on)?.label ?? "";
-  $("listing-choices").replaceChildren(...choices(types, (type) => { const lines = picked(); changed = false; openTypes(false); act.setListingType(type, lines, view.base?.on); }));
   // A column that no listing has anything for is left out, such as DPS on a ring.
   const columns = [["level", "Level", 44], ["dps", "DPS", 50], ["stock", "Stock", 58]].filter(([id]) => rows.some((l) => l[id]) && (id !== "dps" || view.lines.some((l) => l.dps)));
   $("listings").style.setProperty("--columns", `36px minmax(78px, max-content) ${columns.map((c) => `${c[2]}px`).join(" ")} 1fr max-content`);
@@ -349,9 +357,6 @@ function drawListings() {
     return row;
   }));
 }
-
-function openTypes(on) { $("listing-choices").hidden = !on; $("listing-type").ariaExpanded = String(on); }
-$("listing-type").onclick = () => openTypes($("listing-choices").hidden);
 
 function endPeek() { $("peek").hidden = true; card.classList.remove("peeking"); $("currency").classList.remove("behind"); }
 
@@ -451,15 +456,14 @@ function search() {
 export function show(v) {
   waitUntil = v.waitMs ? Date.now() + v.waitMs : 0;
   $("tags").hidden = $("mark").hidden = true; closeWay();
-  if (v.fresh) { changed = false; top = null; listingsOpen = false; openTypes(false); }
+  if (v.fresh) { changed = false; top = null; listingsOpen = false; }
   showList(!!v.list, v.fresh);
   // What the player has changed since this was asked for stays, for the next search.
   view = { lines: [], price: null, ...v, ...(changed && { lines: view.lines, base: view.base }) };
   draw();
 }
-/** `stale` fades the price until the next search. Changes part of the card and leaves the rest, such as the last price, until the new one arrives. */
+/** Changes part of the card and leaves the rest, such as the last price, until the new one arrives. */
 export function update(v) {
-  if (v.stale) changed = true;
   if (v.state) view.failed = false;
   view = { ...view, ...v };
   draw();

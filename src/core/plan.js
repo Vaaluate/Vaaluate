@@ -7,9 +7,7 @@ import { numbersOf, oneLine, patternOf, runesIn } from "./runes.js";
 
 // Decides what to search for, so the player doesn't have to. Everything it picks stays editable.
 
-export const DEFAULTS = { tolerance: 0.1, maxFilters: 4, status: "securable", mode: "quick" };
-/** Which sellers to look at, in the trade site's own words. */
-export const LISTING_TYPES = ["securable", "available", "online"];
+export const DEFAULTS = { tolerance: 0.1, maxFilters: 4, status: "securable", mode: "quick" }; // "securable" is the trade site's word for instant buyout
 
 const EXPLICIT_TYPES = ["explicit", "fractured", "desecrated", "crafted"];
 const MOD_COUNT = "pseudo.pseudo_number_of_affix_mods";
@@ -170,7 +168,7 @@ function quickSearch(item, o) {
   // Everything the game's own exchange trades has a going rate, so no search is needed. An item without a trade site tag is searched for if nobody knows it.
   const plain = !item.corrupted && !(item.group === "gem" && item.quality);
   if (o.exchange !== false && (item.group === "currency" || (plain && isTraded(marketName(item)))))
-    return { kind: "exchange", title: marketName(item), tag: item.tradeTag, stack: item.stack ?? 1, notes: [], ...(!item.tradeTag && { search: planSearch(item, { ...o, exchange: false }) }) };
+    return { kind: "exchange", title: marketName(item), tag: item.tradeTag, stack: item.stack ?? 1, ...(item.stack == null && { uncounted: true }), notes: [], ...(!item.tradeTag && { search: planSearch(item, { ...o, exchange: false }) }) };
   if (item.mirrored) plan.notes.push("Mirrored items sell for less than these listings.");
 
   if (item.group === "gem" || item.group === "uncut") {

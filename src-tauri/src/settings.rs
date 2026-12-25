@@ -24,8 +24,6 @@ pub struct Settings {
     pub hotkey: String,
     pub rewards_hotkey: String,
     pub waystone_hotkey: String,
-    /// Which sellers a search looks at, in the trade site's own words.
-    pub listing_type: String,
     /// How far below the item's rolls a Quick search starts, in percent.
     pub roll_margin: u8,
     /// "small", "normal" or "large".
@@ -43,7 +41,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            league: "Conquerors of Wraeclast".into(), hotkey: "Ctrl+D".into(), rewards_hotkey: "Ctrl+Shift+D".into(), waystone_hotkey: "Ctrl+Shift+W".into(), listing_type: "securable".into(), roll_margin: 10, card_size: "normal".into(), rune_area: None,
+            league: "Conquerors of Wraeclast".into(), hotkey: "Ctrl+D".into(), rewards_hotkey: "Ctrl+Shift+D".into(), waystone_hotkey: "Ctrl+Shift+W".into(), roll_margin: 10, card_size: "normal".into(), rune_area: None,
             open_on_startup: false, check_updates: true, browser_search: false, discord: false, trade_log: false,
         }
     }
@@ -128,7 +126,7 @@ pub async fn settings_info(app: AppHandle, state: State<'_, App>, link: State<'_
 /// One changed setting. The reply says in plain words why a value was refused.
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Change { League(String), Hotkey(String), RewardsHotkey(String), WaystoneHotkey(String), OpenOnStartup(bool), CheckUpdates(bool), BrowserSearch(bool), Discord(bool), TradeLog(bool), ListingType(String), RollMargin(u8), CardSize(String), ForgetRuneArea }
+pub enum Change { League(String), Hotkey(String), RewardsHotkey(String), WaystoneHotkey(String), OpenOnStartup(bool), CheckUpdates(bool), BrowserSearch(bool), Discord(bool), TradeLog(bool), RollMargin(u8), CardSize(String), ForgetRuneArea }
 
 #[tauri::command]
 pub fn change_settings(app: AppHandle, state: State<App>, change: Change) -> Result<(), String> {
@@ -153,7 +151,6 @@ pub fn change_settings(app: AppHandle, state: State<App>, change: Change) -> Res
         }
         Change::TradeLog(on) => { save(&state, |s| s.trade_log = on); if !on { crate::clear_log(); } }
         Change::Discord(on) => save(&state, |s| s.discord = on),
-        Change::ListingType(t) => save(&state, |s| s.listing_type = t),
         Change::RollMargin(m) => save(&state, |s| s.roll_margin = m),
         Change::CardSize(c) => save(&state, |s| s.card_size = c),
         Change::ForgetRuneArea => save(&state, |s| s.rune_area = None),

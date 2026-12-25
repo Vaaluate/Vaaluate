@@ -1,11 +1,11 @@
 // Runs in the overlay window: takes an item, prices it, and draws the card. The Rust side does everything outside the window.
 import { parseItem } from "../core/parse.js";
-import { LISTING_TYPES, marketName, modeFor, planSearch } from "../core/plan.js";
+import { marketName, modeFor, planSearch } from "../core/plan.js";
 import { TradeClient, TradeError } from "../core/trade.js";
 import { PriceChecker } from "../core/check.js";
 import { Market } from "../core/market.js";
 import { readPanel } from "../core/rewards.js";
-import { guessesView, kindsView, leagueView, listingTypesView, pageOf, pagesOf, pricesView, readyView, waitsForSearch, rateView, resultView, rewardTags, searchView, trendView, waystoneView, withChoices } from "./view.js";
+import { guessesView, kindsView, leagueView, pageOf, pagesOf, pricesView, readyView, waitsForSearch, rateView, resultView, rewardTags, searchView, trendView, waystoneView, withChoices } from "./view.js";
 import { demoFetch } from "./demo.js";
 import * as ui from "./ui/ui.js";
 
@@ -39,7 +39,7 @@ if (!demo) checker.rates = saved("rates");
 let learned = saved("mostMods");
 if (Date.now() - learned?.at < 86_400_000) checker.mostLines = learned.lines;
 const dangers = new Set([saved("dangers") ?? []].flat().map((k) => k.replace(/\(-?#--?#\)/g, ""))); // waystone mods the player marked, without their numbers. 0.4.4 kept the range of a negative one
-let current = null, job = 0, leagues = [], afterLeague = null, tolerance, listingType = LISTING_TYPES.includes(settings.listing_type) ? settings.listing_type : LISTING_TYPES[0];
+let current = null, job = 0, leagues = [], afterLeague = null, tolerance;
 function apply(s) { tolerance = s.roll_margin / 100; ui.setSize(s.card_size); }
 apply(settings);
 ui.setUpdate(newer);
@@ -78,8 +78,8 @@ async function checkItem(id, text) {
   if (guesses.length === 1) item.guess = guesses[0].name;
   showCurrency();
   if (guesses.length > 1) {
-    current = { item, plan: planSearch(item, { status: listingType, tolerance }), url: null };
-    return send({ state: "done", ...searchView(item, current.plan), note: null, lines: [], listingTypes: [], detail: "Pick the unique you think it is", fresh: true });
+    current = { item, plan: planSearch(item, { tolerance }), url: null };
+    return send({ state: "done", ...searchView(item, current.plan), note: null, lines: [], detail: "Pick the unique you think it is", fresh: true });
   }
   await start(id, item, modeFor(item), true);
 }
@@ -103,7 +103,7 @@ function openList(key) {
 
 /** `asked` is whether the player pressed Search. A rare item waits for that, so that looking one over costs no request. */
 async function start(id, item, mode, fresh, asked = false) {
-  const plan = planSearch(item, { mode, status: listingType, tolerance });
+  const plan = planSearch(item, { mode, tolerance });
   const priced = !fresh && current?.item === item ? current.priced : new Map(); // the tabs of this item that have a price already
   current = { item, plan, url: null, trend: null, priced };
   if (waitsForSearch(item) && !asked) {
@@ -118,7 +118,7 @@ async function start(id, item, mode, fresh, asked = false) {
   await run(id, plan, true);
 }
 
-const tabOf = (plan) => `${plan.mode} ${plan.status}`;
+const tabOf = (plan) => plan.mode;
 
 /** Extra, so the price never waits for it and nothing is said if it fails. */
 async function showTrend(id, item) {
@@ -200,14 +200,11 @@ ui.connect({
     invoke("change_settings", { change: { league } });
     afterLeague?.(); afterLeague = null;
   },
-  setListingType(type, lines, base) {
-    listingType = type;
-    if (!demo) invoke("change_settings", { change: { listing_type: type } });
-    if (!current) return;
-    const plan = { ...withChoices(current.plan, lines, base), status: type }, listingTypes = listingTypesView(plan);
-    if (waitsForSearch(current.item)) { job++; current = { ...current, plan }; return ui.update({ state: "done", listingTypes, stale: true }); }
-    ui.update({ state: "loading", detail: "Checking listings", listingTypes });
-    run(++job, plan, false);
+  /** How many the player has, for what the game doesn't say it of. */
+  setCount(count) {
+    if (!current?.result) return;
+    current.result.plan = current.plan = { ...current.plan, stack: count };
+    ui.update({ worth: resultView({ item: current.item, ...current.result }).worth });
   },
   openTrade() { if (current?.url) invoke("open_trade", { url: current.url }); },
   /** Fetches what the list needs and doesn't have yet, then draws it again. */

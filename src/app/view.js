@@ -2,7 +2,7 @@
 import { ITEMS } from "../core/data.js";
 import { trendOf } from "../core/market.js";
 import { pictureOf } from "../core/pictures.js";
-import { LISTING_TYPES, leftOut, marketName, modesFor, numbersWith, onlyBase, sharedWith, uniquesOn } from "../core/plan.js";
+import { leftOut, marketName, modesFor, numbersWith, onlyBase, sharedWith, uniquesOn } from "../core/plan.js";
 import { noRolls } from "../core/parse.js";
 import { modsPage } from "../core/ranges.js";
 const PERCENT = new Set(["block", "crit", "quality", "drops", "effect"]);
@@ -209,7 +209,7 @@ export function pageOf(item, site) {
 
 /** Everything about the item and its search, without the price. */
 export const searchView = (item, plan) => ({
-  ...headView(item), base: plan.base ? { name: plan.base.name, on: !!plan.type } : null, lines: withFacts(withLeftOut(linesView(plan, item), item, plan), item, plan), note: noteView(plan), modes: modesView(item, plan), guesses: guessesView(item), listingTypes: listingTypesView(plan), fixed: plan.kind === "exchange",
+  ...headView(item), base: plan.base ? { name: plan.base.name, on: !!plan.type } : null, lines: withFacts(withLeftOut(linesView(plan, item), item, plan), item, plan), note: noteView(plan), modes: modesView(item, plan), guesses: guessesView(item), fixed: plan.kind === "exchange",
   picture: plan.kind === "exchange" ? pictureOf(item.base) : null, // gear has none, except where the player picks an unidentified unique
   searched: plan.flags?.corrupted ? ["Corrupted"] : [], // of the flags at the bottom
   pages: plan.kind !== "exchange", // the currency card stays one row
@@ -272,11 +272,12 @@ export function pricesView(book, rate, now, { query = "", kind = "Currency", fav
 }
 
 /**
- * What a stack is worth: { count, unit, amount, each, also, rough }. From one divine up the total is in divine, and `also` is the same in exalted.
+ * What a stack is worth: { count, asks, unit, amount, each, also, rough }. `asks` is for things the game doesn't count when it copies them, such as fragments.
+ * From one divine up the total is in divine, and `also` is the same in exalted.
  * Below that it is in exalted, with the price of a single one in `each`. Divine Orbs themselves are always in exalted.
  */
 function worthView(price, plan, rates) {
-  const count = plan.stack > 1 ? plan.stack : 1, stack = { count: count.toLocaleString("en-GB"), many: count > 1, rough: price.confidence === "low" };
+  const count = plan.stack > 1 ? plan.stack : 1, stack = { count: count.toLocaleString("en-GB"), many: count > 1, asks: !!plan.uncounted, rough: price.confidence === "low" };
   if (plan.tag === "exalted" && rates.divine) return { ...stack, unit: "divine", amount: String(Number((count / rates.divine).toPrecision(2))), each: null, also: null }; // 14 of them being worth 14 says nothing
   const divines = plan.tag !== "divine" && rates.divine ? count * (price.inDivine ?? price.likely / rates.divine) : 0;
   if (divines >= 1) return { ...stack, unit: "divine", amount: divines < 10 ? precise(divines) : tidy(divines), each: null, also: { unit: "exalted", amount: tidy(divines * rates.divine) } };
@@ -301,14 +302,12 @@ export function rewardTags(rows, rates) {
 }
 
 const MODES = { quick: "Quick Price", exact: "Exact", broad: "Broad", base: "Craft Base" };
-const LISTING_NAMES = { securable: "Instant buyout", available: "Both", online: "In person" };
 
 /** The tabs for the kind of search, or none when there is only one. */
 export function modesView(item, plan) {
   const modes = plan.kind === "exchange" ? [] : modesFor(item);
   return modes.length > 1 ? modes.map((id) => ({ id, label: MODES[id], ...(id === "broad" && plan.broad && { less: `-${plan.broad}%` }), on: id === plan.mode })) : [];
 }
-export const listingTypesView = (plan) => (plan.kind === "search" ? LISTING_TYPES.map((id) => ({ id, label: LISTING_NAMES[id], on: id === plan.status })) : []);
 
 /** Asks for a league when the chosen one is no longer on the trade site, as happens when it ends. */
 export const leagueView = (gone, leagues) => ({ state: "done", name: "Pick your league", sub: `${gone} is no longer on the trade site.`, lines: [], leagues: leagues.map((l) => ({ id: l.id, name: l.text })), detail: "You can change it later in Settings.", fresh: true });
