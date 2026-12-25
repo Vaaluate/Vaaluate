@@ -143,12 +143,12 @@ test("currency shows what the stack is worth in divine from one divine up, and i
 test("currency is shown in what it is traded for most, with the same in exalted under it", () => {
   const v = (each, as, stack = 1, tag = "x") => { const w = resultView({ item: item("UncutSkillGem"), plan: { kind: "exchange", tag, stack }, rates: { exalted: 1, chaos: 14, divine: 350 }, price: { likely: each, low: each, high: each, as } }).worth; return [w.amount, w.unit, w.also && `${w.also.amount} ${w.also.unit}`, w.each]; };
   assert.deepEqual(v(226.24, { unit: "chaos", each: 16.16 }), ["16.2", "chaos", "226 exalted", null]);
-  assert.deepEqual(v(226.24, { unit: "chaos", each: 16.16 }, 9), ["145", "chaos", "2,036 exalted", null], "chaos stays chaos past one divine");
+  assert.deepEqual(v(226.24, { unit: "chaos", each: 16.16 }, 9), ["5.82", "divine", "2,036 exalted", null], "divine from one divine up");
   assert.deepEqual(v(4.4, { unit: "divine", each: 0.0127 }), ["4.4", "exalted", null, "4.4"], "less than one divine");
   assert.deepEqual(v(4.4, { unit: "divine", each: 0.0127 }, 57), ["251", "exalted", null, "4.4"]);
   assert.deepEqual(v(4.4, { unit: "divine", each: 0.0127 }, 100), ["1.27", "divine", "440 exalted", null], "the whole stack decides");
   assert.deepEqual(v(3.5, { unit: "exalted", each: 3.5 }, 20), ["70", "exalted", null, "3.5"]);
-  assert.deepEqual(v(3.5, { unit: "exalted", each: 3.5 }, 200), ["700", "exalted", "2 divine", null]);
+  assert.deepEqual(v(3.5, { unit: "exalted", each: 3.5 }, 200), ["2", "divine", "700 exalted", null]);
   assert.deepEqual(v(350, { unit: "chaos", each: 26.27 }, 1, "divine"), ["26.3", "chaos", "350 exalted", null]);
   assert.deepEqual(v(1, { unit: "divine", each: 0.0029 }, 20, "exalted"), ["1.43", "chaos", null, "0.0714"], "exalted aren't priced in exalted");
 });

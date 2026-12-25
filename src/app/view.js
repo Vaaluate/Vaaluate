@@ -272,30 +272,31 @@ export function pricesView(book, rate, now, { query = "", kind = "Currency", fav
 }
 
 /**
- * What a stack is worth: { count, asks, unit, amount, each, also, rough }, in the currency the item is traded for most, or in exalted if it comes to less than one of that.
+ * What a stack is worth: { count, asks, unit, amount, each, also, rough }, in the currency that `shownAs` picks.
  * `asks` is for things the game doesn't count when it copies them, such as fragments.
- * `also` is the same in exalted, or in divine if exalted is what it is traded for and it comes to at least one. Where there is none, `each` is the price of a single one.
+ * `also` is the same in exalted. Where that is what it is in already, `each` is the price of a single one.
  */
 function worthView(price, plan, rates) {
   const count = plan.stack > 1 ? plan.stack : 1, stack = { count: count.toLocaleString("en-GB"), many: count > 1, asks: !!plan.uncounted, rough: price.confidence === "low" };
   const { unit, each: one } = shownAs(price, price.likely, rates, plan.tag, count), total = price.likely * count, each = precise(one);
-  const also = unit !== "exalted" ? (plan.tag === "exalted" ? null : { unit: "exalted", amount: tidy(total) }) : rates.divine && total >= rates.divine && plan.tag !== "divine" ? { unit: "divine", amount: precise(total / rates.divine) } : null;
+  const also = unit === "exalted" || plan.tag === "exalted" ? null : { unit: "exalted", amount: tidy(total) };
   // The total goes by the price on show wherever that is on the card, so that the sum is right.
   return { ...stack, unit, amount: count > 1 ? short(also ? one * count : Number(each.replaceAll(",", "")) * count) : each, each: also ? null : each, also };
 }
-/** The same on a single short line. */
-function inOne(price, each, rates, tag, count = 1) {
-  const shown = shownAs(price, each, rates, tag, count);
-  return { unit: shown.unit, amount: short(shown.each * count) };
+/** The price of one on a single short line. */
+function inOne(price, each, rates, tag) {
+  const shown = shownAs(price, each, rates, tag);
+  return { unit: shown.unit, amount: short(shown.each) };
 }
 /**
- * What one costs, in the currency to show `count` of them in: the one it is traded for most, or exalted if they come to less than one of that.
- * Where it isn't known, divine from one up. An Exalted Orb can't be priced in exalted, so few of them are in chaos.
+ * What one costs, in the currency to show `count` of them in: divine if they are worth at least one, and below that the one they are traded for most,
+ * or exalted if they come to less than one of that. A Divine Orb isn't priced in divine, nor an Exalted Orb in exalted.
  */
 function shownAs({ as }, each, rates, tag, count = 1) {
-  if (as && as.each * count >= 1) return as;
-  if (tag === "exalted") { const unit = each * count >= rates.divine || !rates.chaos ? "divine" : "chaos"; return rates[unit] ? { unit, each: each / rates[unit] } : { unit: "exalted", each }; }
-  return !as && tag !== "divine" && each * count >= rates.divine ? { unit: "divine", each: each / rates.divine } : { unit: "exalted", each };
+  const known = as?.each * count >= 1, dear = tag !== "divine" && each * count >= rates.divine;
+  if (known && (as.unit === "divine" || !dear)) return as; // what was paid in divine beats working it out
+  const unit = dear ? "divine" : tag === "exalted" ? ["chaos", "divine"].find((u) => rates[u]) : "exalted";
+  return unit && unit !== "exalted" ? { unit, each: each / rates[unit] } : { unit: "exalted", each };
 }
 /** Three digits, or more for a large number, so that multiplying it by a stack stays right. */
 const precise = (n) => (n >= 1000 ? Math.round(n) : n >= 100 ? Math.round(n * 10) / 10 : Number(n.toPrecision(3))).toLocaleString("en-GB", { maximumFractionDigits: 9 });
@@ -304,14 +305,14 @@ const short = (n) => (n < 10 ? precise(n) : tidy(n));
 
 const NO_PRICE = { quest: "Can't be traded", random: "Random", later: "Try again soon", unknown: "No price", unlisted: "None for sale" };
 
-/** The tag beside each Runeshape reward. The most valuable one is marked. */
+/** The tag beside each Runeshape reward, in exalted, or divine from one up, so that they compare at a glance. The most valuable one is marked. */
 export function rewardTags(rows, rates) {
   const best = Math.max(...rows.map((r) => r.price?.total ?? 0));
   return rows.map((r) => {
     const at = { x: r.x, y: (r.y + r.bottom) / 2 };
     if (!r.price) return { ...at, note: "Checking" };
     if (r.price.none) return { ...at, note: NO_PRICE[r.price.none] };
-    const { unit, amount } = inOne(r.price, r.price.each, rates, null, r.count ?? 1);
+    const { unit, amount } = priceView({ likely: r.price.total, low: r.price.total, high: r.price.total }, rates);
     return { ...at, unit, amount, about: r.price.rough, each: r.count === null, best: r.price.total === best };
   });
 }

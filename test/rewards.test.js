@@ -73,6 +73,11 @@ test("prices rewards from poe.ninja and level 20 gems from listings, and says wh
   assert.deepEqual(asked, [gemQuery({ name: "Skyfall", level: 20 })]);
   assert.deepEqual(asked[0].query.filters.misc_filters.filters, { corrupted: { option: "false" }, gem_level: { min: 20, max: 20 } });
 });
+test("rewards are compared in exalted and divine, whatever they are traded for", () => {
+  const priced = (each, count, as) => ({ ...row("X", count), price: { each, total: each * count, as } });
+  const tags = rewardTags([priced(1, 2, { unit: "divine", each: 0.0029 }), priced(2.44, 3, { unit: "chaos", each: 0.177 }), priced(223, 2, { unit: "chaos", each: 16.2 })], { exalted: 1, chaos: 14, divine: 344 });
+  assert.deepEqual(tags.map((t) => `${t.amount} ${t.unit}`), ["2 exalted", "7.3 exalted", "1.3 divine"]);
+});
 test("remembers prices for half an hour, and stops asking when the trade site wants a pause", async () => {
   const a = market();
   for (const ms of [0, 60_000, 31 * 60_000]) { a.wait(ms); await a.m.priceRows([row("Skyfall", 1, "gem", 20)], () => {}); }
