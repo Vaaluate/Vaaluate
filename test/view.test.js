@@ -282,11 +282,11 @@ test("a rare item shows its tiers before anything is searched, and other items d
 });
 
 test("a weapon leads with its damage per second, all of it first", () => {
-  const seen = (n) => { const i = item(n); return resultView({ item: i, plan: planSearch(i), rates: {}, price: { likely: null } }).lines.slice(0, 3).map((l) => [l.text, l.big ?? "", l.kind ?? ""]); };
-  assert.deepEqual(seen("HighDamageRareItem").slice(0, 2), [["Physical DPS: 1,508", "1,508", "All physical"], ["Quality: +29%", "", ""]]);
+  const seen = (n) => { const i = item(n); return resultView({ item: i, plan: planSearch(i), rates: {}, price: { likely: null } }).lines.slice(0, 3).map((l) => [l.text, !!l.dps]); };
+  assert.deepEqual(seen("HighDamageRareItem").slice(0, 2), [["Physical DPS: 1,508", true], ["Quality: +29%", false]]);
   const bow = seen("BowThreeAugments");
   assert.match(bow[0][0], /^Total DPS/); assert.ok(bow[0][1]);
-  assert.deepEqual([bow[1][1], bow[2][1]], ["", ""]);
+  assert.deepEqual([bow[1][1], bow[2][1]], [false, false]);
 });
 
 test("a unique's roll shows how good it is", () => {

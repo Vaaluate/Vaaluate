@@ -194,7 +194,7 @@ function drawLine(l, first) {
   const [label, value] = /^(.+?): (.+)$/.exec(l.text)?.slice(1) ?? [];
   if (value && (l.block === "numbers" || l.block === "needs")) words.replaceChildren(`${label}: `, el("b", "", ...valueOf(value)));
   row.dataset.block = l.block;
-  if (l.big) { row.classList.add("dps"); words.replaceChildren(el("b", "", l.big), " DPS"); if (l.kind) words.after(el("span", "from", l.kind)); }
+  if (l.dps) row.classList.add("dps");
   if (l.index === undefined) { // nothing to search for
     row.classList.add("plain"); row.classList.toggle("off", !!l.off);
     if (l.marks?.length) row.append(el("span", "marks", ...markTags(l.marks)));
@@ -332,7 +332,7 @@ function drawListings() {
   $("listing-type").textContent = types.find((t) => t.on)?.label ?? "";
   $("listing-choices").replaceChildren(...choices(types, (type) => { const lines = picked(); changed = false; openTypes(false); act.setListingType(type, lines, view.base?.on); }));
   // A column that no listing has anything for is left out, such as DPS on a ring.
-  const columns = [["level", "Level", 44], ["dps", "DPS", 50], ["stock", "Stock", 58]].filter(([id]) => rows.some((l) => l[id]) && (id !== "dps" || view.lines.some((l) => l.big)));
+  const columns = [["level", "Level", 44], ["dps", "DPS", 50], ["stock", "Stock", 58]].filter(([id]) => rows.some((l) => l[id]) && (id !== "dps" || view.lines.some((l) => l.dps)));
   $("listings").style.setProperty("--columns", `36px minmax(78px, max-content) ${columns.map((c) => `${c[2]}px`).join(" ")} 1fr max-content`);
   $("listings").replaceChildren(...(rows.length ? [el("div", "listing heads", ...["", "Price", ...columns.map((c) => c[1]), "Seller", rows.some((l) => l.age) ? "Listed" : ""].map((t) => el("span", "", t)))] : []), ...rows.map((l) => {
     const price = el("span", "ask", el("b", "", l.amount)), picture = Object.assign(el("img"), { src: l.icon ?? "", alt: l.currency, title: l.currency });
