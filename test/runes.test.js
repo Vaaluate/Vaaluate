@@ -14,7 +14,7 @@ test("the card shows what is in the sockets, by name where that is certain enoug
   assert.deepEqual(runeLines(item("ArmourGloves")), [["18% increased Armour, Evasion and Energy Shield", "Greater Iron Rune"]]);
   assert.deepEqual(runeLines(item("FracturedItem")), [["36% increased Physical Damage", "2 × Greater Iron Rune"]]);
   assert.deepEqual(runeLines(item("BowThreeAugments")), [["38% increased Physical Damage", "Greater Iron Rune, Perfect Iron Rune"], ["Bow Attacks fire an additional Arrow", "Countess Seske's Rune of Archery"]]);
-  assert.deepEqual(linesView(planSearch(item("SpectreIncSpirit"))).filter((l) => l.block === "needs").map((l) => l.text), ["Item Level: 79", "Augment Sockets: 1 empty"]);
+  assert.deepEqual(linesView(planSearch(item("SpectreIncSpirit"))).filter((l) => l.block === "needs").map((l) => l.text), ["Item Level: 79", "Augment Sockets: 1 Empty"]);
   assert.deepEqual(runeLines(item("BloodMagicHelmet")).length, 1); // a unique
 });
 test("runes are not searched unless asked, in any kind of search", () => {
@@ -89,7 +89,7 @@ test("a unique shows every line it has, with the skill it grants, and only searc
 });
 test("a skill an item grants isn't mistaken for something in its sockets", () => {
   const listed = readListedItem({ name: "Radiant Grief", typeLine: "Lace Hood", ilvl: 79, sockets: [{}], socketedItems: [{ typeLine: "Radiance" }, { typeLine: "Greater Glacial Rune" }] });
-  assert.deepEqual(listed.properties, ["Augment sockets: 1 (Greater Glacial Rune)"]);
+  assert.deepEqual(listed.properties, ["Augment Sockets: 1 (Greater Glacial Rune)"]);
 });
 test("granted skills and lines without a number can be searched", () => {
   const wand = planSearch(item("WandRareItem"));

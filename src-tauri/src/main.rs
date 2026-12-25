@@ -55,6 +55,8 @@ struct App {
     looked: Mutex<Option<Instant>>,
     copying: Mutex<()>,
     deaf: AtomicBool,
+    /// There were no settings yet when it started.
+    first_run: bool,
     http: reqwest::Client,
     demo: Option<Demo>,
 }
@@ -95,7 +97,7 @@ fn main() {
             let through_browser = settings.browser_search && demo.is_none();
             app.manage(link::Link::default());
             app.manage(App {
-                settings: Mutex::new(settings), file, leagues: Mutex::default(), overlay: Mutex::new(Overlay { hidden: Some(Instant::now()), ..Overlay::default() }), update: Mutex::default(), looked: Mutex::default(), copying: Mutex::default(), deaf: AtomicBool::new(false),
+                settings: Mutex::new(settings), file, leagues: Mutex::default(), overlay: Mutex::new(Overlay { hidden: Some(Instant::now()), ..Overlay::default() }), update: Mutex::default(), looked: Mutex::default(), copying: Mutex::default(), deaf: AtomicBool::new(false), first_run,
                 http: reqwest::Client::builder().timeout(Duration::from_secs(15)).https_only(!cfg!(debug_assertions)).build()?, demo: demo.clone(),
             });
             if demo.is_some() {

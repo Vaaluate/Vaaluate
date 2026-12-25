@@ -2,18 +2,18 @@
 import { ITEMS } from "../core/data.js";
 import { trendOf } from "../core/market.js";
 import { pictureOf } from "../core/pictures.js";
-import { LISTING_TYPES, marketName, modesFor, numbersWith, onlyBase, sharedWith, uniquesOn } from "../core/plan.js";
+import { LISTING_TYPES, leftOut, marketName, modesFor, numbersWith, onlyBase, sharedWith, uniquesOn } from "../core/plan.js";
 import { noRolls } from "../core/parse.js";
 import { modsPage } from "../core/ranges.js";
 const PERCENT = new Set(["block", "crit", "quality", "drops", "effect"]);
 
 export function lineText(f) {
   if (f.id === "ilvl") return `Item Level: ${f.value}`;
-  if (f.id === "unidentified_tier") return `Unidentified tier ${f.value}`;
+  if (f.id === "unidentified_tier") return `Unidentified Tier ${f.value}`;
   if (f.id === "gem_level") return `Level ${f.value}`;
-  if (f.id === "sockets") return `Augment Sockets: ${f.value}${f.empty ? " empty" : ""}`;
+  if (f.id === "sockets") return `Augment Sockets: ${f.value}${f.empty ? " Empty" : ""}`;
   if (f.stat && !f.id.startsWith("pseudo.")) return f.label;
-  const pct = PERCENT.has(f.id) || /resistance/.test(f.label);
+  const pct = PERCENT.has(f.id) || /Resistance/.test(f.label);
   const value = `${f.value.toLocaleString("en-GB")}${pct ? "%" : ""}`;
   return f.stat ? `${value} ${f.label}` : `${f.label}: ${value}`; // the item's own numbers read as they do in the game
 }
@@ -103,17 +103,43 @@ const blockOf = (f) => (NEEDS.includes(f.id) ? "needs" : f.block ?? "numbers");
 // Which search line each of the game's own numbers belongs to.
 const FACTS = { Quality: "quality", Armour: "ar", "Evasion Rating": "ev", "Energy Shield": "es", "Runic Ward": "ward", "Block chance": "block", Spirit: "spirit", "Critical Hit Chance": "crit", "Attacks per Second": "aps", "Waystone Drop Chance": "drops", "Monster Effectiveness": "effect", "Item Level": "ilvl", Sockets: "sockets", "Waystone Tier": "" };
 
-const NUMBERS = ["Total DPS", "Physical DPS", "Elemental DPS", "Quality", "Armour", "Evasion Rating", "Energy Shield", "Runic Ward", "Block chance", "Spirit", "Physical Damage", "Fire Damage", "Cold Damage", "Lightning Damage", "Elemental Damage", "Chaos Damage", "Critical Hit Chance", "Attacks per Second"];
+const NUMBERS = ["Total DPS", "Physical DPS", "Elemental DPS", "Quality", "Armour", "Evasion Rating", "Energy Shield", "Runic Ward", "Block Chance", "Spirit", "Physical Damage", "Fire Damage", "Cold Damage", "Lightning Damage", "Elemental Damage", "Chaos Damage", "Critical Hit Chance", "Attacks per Second"];
+
+/** One of the item's own numbers as it reads on the card, or null for nothing worth showing, such as a price note that hides the item from the trade site. */
+function factText(key, value) {
+  if (key === "Note" && value.startsWith("~")) { const [, price] = /^~(?:b\/o|price) (.+)$/.exec(value) ?? []; return price ? `Listed for ${price}` : null; }
+  if (key === "Block chance") return `Block Chance: ${value}`;
+  return `${key}: ${/^\d{4,}$/.test(value) ? Number(value).toLocaleString("en-GB") : value}`;
+}
 
 /** The item's own numbers that aren't lines of the search, such as its requirements, put in where the game has them. */
 function withFacts(lines, item, plan) {
   if (!isGear(item)) return lines;
-  const has = new Set(plan.filters.map((f) => f.id)), shown = item.facts.filter(({ key }) => key !== "Sockets" && !has.has(FACTS[key]));
-  const fact = ({ key, value }) => ({ block: key === "Requires" || key === "Item Level" ? "needs" : "numbers", text: `${key}: ${value}` });
+  const has = new Set(plan.filters.map((f) => f.id)), shown = item.facts.filter(({ key, value }) => key !== "Sockets" && !has.has(FACTS[key]) && factText(key, value));
+  const fact = ({ key, value }) => ({ block: key === "Requires" || key === "Item Level" ? "needs" : "numbers", text: factText(key, value) });
   const needs = shown.map(fact).filter((f) => f.block === "needs"), numbers = shown.map(fact).filter((f) => f.block === "numbers");
   const at = lines.findIndex((l) => l.block !== "numbers"), first = at < 0 ? lines.length : at;
   const rank = (l) => NUMBERS.findIndex((n) => l.text.startsWith(`${n}: `)) >>> 0; // one that isn't listed goes last
   return [...[...numbers, ...lines.slice(0, first)].sort((a, b) => rank(a) - rank(b)), ...needs, ...lines.slice(first)];
+}
+
+// These read exactly as the game writes them, such as "16.00%". Other numbers are ours to round.
+const COPIED = new Map(Object.entries(FACTS).filter(([, id]) => ["quality", "crit", "aps", "block", "drops", "effect"].includes(id)).map(([key, id]) => [id, key]));
+function asCopied(f, item) {
+  const key = COPIED.get(f.id), fact = key && item.facts?.find((x) => x.key === key);
+  return fact ? factText(key, fact.value) : null;
+}
+
+/** Adds the lines that can't be searched, each after the one that comes before it on the item. They have no `index`. */
+function withLeftOut(lines, item, plan) {
+  if (!isGear(item) || plan.kind !== "search") return lines;
+  const all = [...lines];
+  for (const { at, block, text, marks } of leftOut(item, plan)) {
+    const mine = (l) => l.block === block, before = all.filter((l) => mine(l) && l.at <= at).sort((a, b) => a.at - b.at).at(-1);
+    const first = all.findIndex((l) => BLOCKS.indexOf(l.block) >= BLOCKS.indexOf(block));
+    all.splice(before ? all.indexOf(before) + 1 : first < 0 ? all.length : first, 0, { block, at, text, marks: marks.filter((m) => m !== "rune"), off: true });
+  }
+  return all;
 }
 
 /** Laid out like the item in the game. `index` is the line's place in the plan, which runs from most to least important. */
@@ -126,10 +152,10 @@ export function linesView(plan, item = {}) {
     .map((f, index) => ({ f, index }))
     .sort((a, b) => place(a.f) - place(b.f) || NEEDS.indexOf(a.f.id) - NEEDS.indexOf(b.f.id) || at(a.f) - at(b.f) || (a.f.at ?? 0) - (b.f.at ?? 0) || a.index - b.index)
     .map(({ f, index }) => {
-      const text = lineText(f), own = f.rolls?.own, heads = f.heads ?? [];
+      const text = asCopied(f, item) ?? lineText(f), own = f.rolls?.own, heads = f.heads ?? [];
       const isDps = f.id === "dps" || (f.id === "pdps" && !plan.filters.some((x) => x.id === "dps")) || (f.id === "edps" && !plan.filters.some((x) => x.id === "dps" || x.id === "pdps"));
       return {
-        index, block: blockOf(f), text, range: rangeOf(f), marks: f.marks ?? [], on: f.on, from: runeNames(f.runes),
+        index, at: f.at, block: blockOf(f), text, range: rangeOf(f), marks: f.marks ?? [], on: f.on, from: runeNames(f.runes),
         tiers: heads.map((h) => `${{ prefix: "P", suffix: "S" }[h.affix] ?? "T"}${h.tier}`),
         // Shown while the line is pointed at.
         rolls: own && own[0] !== own[1] ? (own[0] < 0 ? `${own[0]} to ${own[1]}` : f.minus ? `-${own[0]} to -${own[1]}` : `${own[0]}\u2013${own[1]}`) : "", mod: heads.length === 1 ? heads[0].name ?? "" : "",
@@ -170,7 +196,7 @@ export function noteView(plan) {
   if (plan.vague) return "Many matches, so yours may be worth more.";
   if (plan.eased || plan.loosened) return "Few match your rolls, so yours may be worth more.";
   const missed = [...new Set((plan.missed ?? []).map(plainRoll))];
-  if (missed.length) return missed.length === 1 ? `Not in the search: ${missed[0]}` : `${missed.length} of its lines can't be searched.`;
+  if (missed.length) return missed.length === 1 ? "The grey line can't be searched." : "The grey lines can't be searched.";
   return plan.notes?.[0] ?? null;
 }
 
@@ -183,7 +209,7 @@ export function pageOf(item, site) {
 
 /** Everything about the item and its search, without the price. */
 export const searchView = (item, plan) => ({
-  ...headView(item), base: plan.base ? { name: plan.base.name, on: !!plan.type } : null, lines: withFacts(linesView(plan, item), item, plan), note: noteView(plan), modes: modesView(item, plan), guesses: guessesView(item), listingTypes: listingTypesView(plan), fixed: plan.kind === "exchange",
+  ...headView(item), base: plan.base ? { name: plan.base.name, on: !!plan.type } : null, lines: withFacts(withLeftOut(linesView(plan, item), item, plan), item, plan), note: noteView(plan), modes: modesView(item, plan), guesses: guessesView(item), listingTypes: listingTypesView(plan), fixed: plan.kind === "exchange",
   picture: plan.kind === "exchange" ? pictureOf(item.base) : null, // gear has none, except where the player picks an unidentified unique
   searched: plan.flags?.corrupted ? ["Corrupted"] : [], // of the flags at the bottom
   pages: plan.kind !== "exchange", // the currency card stays one row
@@ -199,7 +225,7 @@ export function resultView({ item, plan, rates, price, url, listings = [] }, now
   if (!p && listings.length) detail = "These sellers want a currency Vaaluate has no rate for. Their prices are in the listings.";
   else if (!p) detail = plan.filters?.some((f) => f.on) ? "Nothing similar for sale. Click a highlighted line to leave it out." : "None for sale right now.";
   else if (price.confidence === "low" && !plan.vague && !plan.loosened && !plan.eased) detail = price.used && price.used < 3 ? `Rough guess, from only ${price.used} seller${price.used === 1 ? "" : "s"}` : "Rough guess"; // the note says why for the others
-  return { state: "done", ...searchView(item, plan), price: p, worth: p && plan.kind === "exchange" ? worthView(price, plan, rates) : null, detail, url, listings: listingsView(listings, now, ...(item ? [sharedWith(item, plan), numbersWith(item, plan), plan.name ? null : item.base] : [])), total: price.total ?? 0 };
+  return { state: "done", ...searchView(item, plan), ...(!p && { note: null }), price: p, worth: p && plan.kind === "exchange" ? worthView(price, plan, rates) : null, detail, url, listings: listingsView(listings, now, ...(item ? [sharedWith(item, plan), numbersWith(item, plan), plan.name ? null : item.base] : [])), total: price.total ?? 0 };
 }
 
 const KIND_NAMES = {
@@ -219,7 +245,7 @@ const kindPicture = (id) => (KIND_ICONS[id] ? `assets/kinds/${KIND_ICONS[id]}.we
 /** The pages of poe.ninja behind one kind. It keeps Verisium apart, but to players it is part of Expedition. */
 export const pagesOf = (kind) => (kind === "Expedition" ? ["Expedition", "Verisium"] : [kind]);
 /** What the list can be narrowed to, uniques apart. */
-export const kindsView = (kind) => ["", "Uniques"].map((title) => ({ title, kinds: Object.entries(KIND_NAMES).filter(([id]) => id.startsWith("Unique") === !!title).map(([id, label]) => ({ id, label, picture: kindPicture(id), on: id === kind })) }));
+export const kindsView = (kind) => ["Exchange", "Uniques"].map((title) => ({ title, kinds: Object.entries(KIND_NAMES).filter(([id]) => id.startsWith("Unique") === (title === "Uniques")).map(([id, label]) => ({ id, label, picture: kindPicture(id), on: id === kind })) }));
 
 /**
  * The list beside the card, from the game's exchange and poe.ninja: one kind of item from dear to cheap, with the player's favourites above currency.
@@ -234,7 +260,7 @@ export function pricesView(book, rate, now, { query = "", kind = "Currency", fav
     const { unit, amount } = priceView({ likely: i.each, low: i.each, high: i.each }, rates, i.name === "Divine Orb" ? "divine" : null), trend = trendView(i.base === undefined ? trendOf(book, i.name) : i.trend);
     const twice = i.base !== undefined && items.some((x) => x.name === i.name && x.id !== i.id);
     return {
-      id: i.id, kind: i.kind, name: twice ? `${i.name}, ${i.base}` : i.name, picture: i.picture ?? pictureOf(i.name.replace(/ \(Level \d+\)$/, "")), unit, amount, rough: !!i.rough, favourite: chosen.has(i.id),
+      id: i.id, kind: i.kind, name: i.name, base: twice ? i.base : "", picture: i.picture ?? pictureOf(i.name.replace(/ \(Level \d+\)$/, "")), unit, amount, rough: !!i.rough, favourite: chosen.has(i.id),
       line: trend ? `M${trend.points.map((p) => `${p.x} ${p.y}`).join("L")}` : "", change: trend?.total ?? "",
     };
   });
@@ -251,6 +277,7 @@ export function pricesView(book, rate, now, { query = "", kind = "Currency", fav
  */
 function worthView(price, plan, rates) {
   const count = plan.stack > 1 ? plan.stack : 1, stack = { count: count.toLocaleString("en-GB"), many: count > 1, rough: price.confidence === "low" };
+  if (plan.tag === "exalted" && rates.divine) return { ...stack, unit: "divine", amount: String(Number((count / rates.divine).toPrecision(2))), each: null, also: null }; // 14 of them being worth 14 says nothing
   const divines = plan.tag !== "divine" && rates.divine ? count * (price.inDivine ?? price.likely / rates.divine) : 0;
   if (divines >= 1) return { ...stack, unit: "divine", amount: divines < 10 ? precise(divines) : tidy(divines), each: null, also: { unit: "exalted", amount: tidy(divines * rates.divine) } };
   const each = precise(price.likely); // the total goes by the price on show, so that the sum on the card is right
@@ -273,7 +300,7 @@ export function rewardTags(rows, rates) {
   });
 }
 
-const MODES = { quick: "Quick Price", exact: "Exact", broad: "Broad", base: "Craft base" };
+const MODES = { quick: "Quick Price", exact: "Exact", broad: "Broad", base: "Craft Base" };
 const LISTING_NAMES = { securable: "Instant buyout", available: "Both", online: "In person" };
 
 /** The tabs for the kind of search, or none when there is only one. */

@@ -5,7 +5,7 @@
 @font-face { font-family: "Alegreya SC"; font-weight: 700; src: url(../ui/assets/alegreya-sc-latin-700-normal.woff2); }
 /* The colours of the price card. Red is for what is active or can be pressed. */
 :root { --accent: #ff335f; --bg: #100f0c; --bar: #080706; --hover: #221d14; --rule: #3a2d17; --edge: #5a4522; --dim: #b3ac9d; --gold: #c9a25a; color-scheme: dark; }
-* { box-sizing: border-box; margin: 0; }
+* { box-sizing: border-box; margin: 0; font-variant-numeric: lining-nums !important; } /* every `font` would set the numbers back to the old style */
 [hidden] { display: none !important; }
 body { height: 100vh; display: flex; background: var(--bg); color: #e8e8e8; font: 400 17px/22px "Alegreya Sans", sans-serif; user-select: none; }
 nav { flex: none; width: 150px; padding: 14px 0; display: flex; flex-direction: column; background: var(--bar); border-right: 1px solid var(--edge); }
@@ -23,6 +23,9 @@ small { display: block; font-size: 15px; line-height: 19px; }
 .note { font-size: 15px; line-height: 19px; min-height: 38px; }
 .note.bad, #problem { color: #ff8ba3; }
 #problem { margin-top: 12px; }
+#check { margin-top: 6px; }
+#welcome { margin-bottom: 14px; padding: 10px 14px 11px; border: 1px solid var(--edge); background: var(--bar); color: #ffffff; }
+#welcome b { color: var(--accent); }
 .fine { margin-top: 16px; font-size: 14px; line-height: 18px; }
 main button, select { flex: none; font: inherit; color: #ffffff; min-height: 36px; padding: 0 14px; background: var(--bar); border: 1px solid var(--edge); cursor: pointer; }
 main button:hover, select:hover { background: var(--hover); }

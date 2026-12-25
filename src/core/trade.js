@@ -6,22 +6,21 @@ export class TradeError extends Error {
 }
 const MAX_QUEUE_MS = 6000; // longer than this, tell the player instead of hanging
 const KEEP_MS = { data: 60_000, search: 600_000, fetch: 600_000, exchange: 600_000 }; // checking the same item again soon costs nothing
-const ASKED_FOR = { data: "requests", search: "searches", fetch: "listing requests", exchange: "currency searches" };
+const ASKED_FOR = { data: "searches", search: "searches", fetch: "searches", exchange: "currency searches" };
 const span = (seconds) => (seconds < 90 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`);
 
-/** Says whether the site stopped us or we are only keeping under its limit, and how much of the count was ours. */
+/** Says whether the site stopped us or we are only keeping under its limit. */
 function paused(kind, limiter) {
-  const wait = limiter.wait(), later = `Try again in ${span(Math.max(1, Math.ceil(wait / 1000)))}.`, what = ASKED_FOR[kind], b = limiter.block;
-  if (!limiter.blocked()) return new TradeError("rate_limited", `That's as many ${what} as the trade site allows for now. ${later}`, wait);
-  const count = b ? ` It allows ${b.max} ${what} in ${span(b.seconds)} and counted ${b.used}. Vaaluate sent ${b.own} of them.` : "";
-  return new TradeError("rate_limited", `The trade site has paused this connection. ${later}${count}`, wait);
+  const wait = limiter.wait(), later = `Try again in ${span(Math.max(1, Math.ceil(wait / 1000)))}.`, what = ASKED_FOR[kind];
+  if (!limiter.blocked()) return new TradeError("rate_limited", `That's all the ${what} the trade site allows for now. ${later}`, wait);
+  return new TradeError("rate_limited", `The trade site has paused your searches for a while. ${later}`, wait);
 }
 
 /** The same, for everything sent to the site together. */
 function pacing(total, wait = total.wait()) {
   const later = `Try again in ${span(Math.max(1, Math.ceil(wait / 1000)))}.`;
-  return new TradeError("rate_limited", total.blocked() ? `The trade site has paused this connection for too many requests in a short time. ${later}`
-    : `Slowing down, so the trade site doesn't pause you for 10 minutes. ${later}`, wait);
+  return new TradeError("rate_limited", total.blocked() ? `The trade site has paused your searches for a while. ${later}`
+    : `That's a lot of searches in a row. ${later.slice(0, -1)}, so the trade site doesn't pause you.`, wait);
 }
 
 /** The listed item is only for show, so one that can't be read doesn't cost the price. */
@@ -89,7 +88,7 @@ export class TradeClient {
         headers: { Accept: "application/json", "User-Agent": this.userAgent, ...(body && { "Content-Type": "application/json" }) },
         body: body && JSON.stringify(body),
       });
-    } catch { throw new TradeError("offline", "Couldn't reach the trade site."); }
+    } catch { throw new TradeError("offline", "Can't reach the trade site. Check your internet connection."); }
     this.total.notice(limiter.update(res.status, res.headers));
     this.total.hear(res.status, res.headers);
     this.share(kind, res.headers.get("x-rate-limit-policy"));
@@ -97,11 +96,11 @@ export class TradeClient {
     if (res.status === 429) throw this.total.blocked() ? pacing(this.total) : paused(kind, limiter);
 
     let data;
-    try { data = await res.json(); } catch { throw new TradeError("bad_reply", `The trade site sent an unreadable reply (${res.status}).`); }
+    try { data = await res.json(); } catch { throw new TradeError("bad_reply", "The trade site isn't working right now. Try again in a few minutes."); }
     // Players who are signed in are allowed more. That is what the optional browser extension is for.
-    if (/too complex/i.test(data?.error?.message ?? "")) throw new TradeError("too_complex", "The trade site can't search this many lines at once. Click one or two to leave them out.");
-    if (!data || typeof data !== "object") throw new TradeError("bad_reply", "The trade site sent an unreadable reply.");
-    if (data.error || !res.ok) throw new TradeError("refused", data.error?.message ?? `The trade site refused the search (${res.status}).`);
+    if (/too complex/i.test(data?.error?.message ?? "")) throw new TradeError("too_complex", "That's too many lines for the trade site. Click one or two to leave them out.");
+    if (!data || typeof data !== "object") throw new TradeError("bad_reply", "The trade site isn't working right now. Try again in a few minutes.");
+    if (data.error || !res.ok) throw new TradeError("refused", data.error?.message ?? (res.status >= 500 ? "The trade site isn't working right now. Try again in a few minutes." : "The trade site turned this search down."));
     this.cache.set(key, { at: this.now(), data });
     for (const [k, v] of this.cache) if (this.now() - v.at > KEEP_MS.search) this.cache.delete(k);
     return data;

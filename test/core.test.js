@@ -214,7 +214,7 @@ test("a top tier roll outranks a weak roll of a usually dearer mod", () => {
 
 test("waystones search by drop chance, modifier count and effectiveness", () => {
   const p = plan("Map8Mod");
-  assert.deepEqual(on(p), ["Waystone Drop Chance", "modifiers", "Monster Effectiveness"]);
+  assert.deepEqual(on(p), ["Waystone Drop Chance", "Modifiers", "Monster Effectiveness"]);
   const { query } = toQuery(p);
   assert.deepEqual(query.filters.map_filters.filters, { map_bonus: { min: 100 }, map_magic_monsters: { min: 26 } });
   assert.deepEqual(query.stats[0].filters, [{ id: "pseudo.pseudo_number_of_affix_mods", value: { min: 8 } }]);

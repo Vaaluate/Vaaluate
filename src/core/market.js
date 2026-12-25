@@ -42,7 +42,7 @@ export class Market {
     const [averages] = await Promise.all([old && now - old.asked < KEEP_MS ? old : this.loadAverages(league), this.hourDue() && this.loadHour(now, league)]);
     this.averages = averages ? { ...averages, league, asked: averages === old ? old.asked : now } : { ...old, league, asked: now };
     const paid = this.hour?.league === league ? this.hour.paid : null;
-    if (!paid && !this.averages.prices) { this.averages = null; throw new Error("Couldn't reach poe.ninja for prices."); }
+    if (!paid && !this.averages.prices) { this.averages = null; throw new Error("Can't get prices right now. Try again in a few minutes."); }
     const prices = new Map(this.averages.prices), rates = {};
     // An item that hardly anyone traded in that hour keeps poe.ninja's average, which covers more trades.
     for (const [name, p] of paid?.prices ?? []) if (!p.rough || !prices.has(name)) prices.set(name, p);
@@ -168,7 +168,7 @@ export class Market {
 
 /** The page with only what can be read, so that one odd line doesn't cost all the prices. */
 function sound(page) {
-  if (!Array.isArray(page?.lines)) throw new Error("poe.ninja sent something else than prices.");
+  if (!Array.isArray(page?.lines)) throw new Error("poe.ninja isn't sending prices right now.");
   const named = (list) => (Array.isArray(list) ? list : []).filter((i) => typeof i?.name === "string");
   return { ...page, lines: page.lines.filter((l) => l && (l.name === undefined || typeof l.name === "string")), items: named(page.items) };
 }

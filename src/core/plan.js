@@ -2,6 +2,7 @@ import { orderOf, rollsOf } from "./ranges.js";
 import { ITEMS } from "./data.js";
 import { isTraded } from "./exchange.js";
 import { marksOf } from "./marks.js";
+import { noRolls } from "./parse.js";
 import { numbersOf, oneLine, patternOf, runesIn } from "./runes.js";
 
 // Decides what to search for, so the player doesn't have to. Everything it picks stays editable.
@@ -37,8 +38,8 @@ const SUMS = [
   [/^# to all Attributes$/, { attributes: 3 }],
 ];
 const TOTALS = { // label, smallest value worth searching for, priority
-  life: ["total maximum Life", 50, 80], eleRes: ["total elemental resistance", 40, 75], chaosRes: ["total chaos resistance", 13, 60],
-  mana: ["total maximum Mana", 80, 40], attributes: ["total attributes", 35, 30], es: ["total maximum Energy Shield", 30, 70],
+  life: ["Total Maximum Life", 50, 80], eleRes: ["Total Elemental Resistance", 40, 75], chaosRes: ["Total Chaos Resistance", 13, 60],
+  mana: ["Total Maximum Mana", 80, 40], attributes: ["Total Attributes", 35, 30], es: ["Total Maximum Energy Shield", 30, 70],
 };
 // These lines are already counted inside a weapon's damage or an armour piece's defences.
 const GOOD_ROLL = 0.6; // from this far up its range, a unique's roll is part of the price
@@ -155,7 +156,7 @@ function exactly(plan, item) {
 /** What a crafter pays for: the base, its item level, and what can't be crafted. */
 function craftingBase(plan, item) {
   Object.assign(plan, { type: item.base, category: null });
-  const fixed = new Map(item.mods.filter((m) => isFractured(m) && m.ids.fractured).map((m) => [`${m.type}:${m.ref}`, m]));
+  const fixed = new Map(item.mods.filter((m) => isFractured(m) && m.ids.fractured).map((m) => [idOf(m), m]));
   for (const f of plan.filters) {
     const m = fixed.get(f.id);
     if (m) { const { min, max } = statFilter({ ...m, heads: [] }, 0, {}); Object.assign(f, { min, max, stat: m.ids.fractured }); }
@@ -230,7 +231,7 @@ function quickSearch(item, o) {
       for (const [k, label, priority] of [["drops", "Waystone Drop Chance", 90], ["effect", "Monster Effectiveness", 80]]) {
         if (item.props[k]) add(plan, { id: k, label, value: item.props[k], min: lowest(item.props[k], o.tolerance), on: true, priority });
       }
-      if (count) add(plan, { id: MOD_COUNT, stat: [MOD_COUNT], label: "modifiers", value: count, min: count, on: true, priority: 85 });
+      if (count) add(plan, { id: MOD_COUNT, stat: [MOD_COUNT], label: "Modifiers", value: count, min: count, on: true, priority: 85 });
     }
     for (const m of merged(item)) {
       const wanted = item.group === "tablet" && m.affix === "suffix";
@@ -265,7 +266,7 @@ function quickSearch(item, o) {
     const names = { ar: "Armour", ev: "Evasion Rating", es: "Energy Shield", ward: "Runic Ward" };
     const has = Object.keys(names).filter((k) => p[k]);
     has.forEach((k) => add(plan, { id: k, label: names[k], value: p[k], min: min(p[k]), on: true, priority: 82 - has.indexOf(k) }));
-    if (p.block) add(plan, { id: "block", label: "Block chance", value: p.block, min: p.block, on: false, priority: 20 });
+    if (p.block) add(plan, { id: "block", label: "Block Chance", value: p.block, min: p.block, on: false, priority: 20 });
   }
   if (p.spirit) add(plan, { id: "spirit", label: "Spirit", value: p.spirit, min: min(p.spirit), on: true, priority: 88 });
 
@@ -320,6 +321,16 @@ function quickSearch(item, o) {
   if (settled) enchants(plan, item, o);
   if (!plan.filters.some((f) => f.on) && plan.filters.length) plan.filters[0].on = true;
   return plan;
+}
+
+/** The item's own lines that the search has nothing for, as { block, at, text, marks }. `at` is where the item has them. Most have no number the trade site knows. */
+export function leftOut(item, plan) {
+  const has = new Set(plan.filters.map((f) => f.id)), kinds = (m) => (EXPLICIT_TYPES.includes(m.type) ? EXPLICIT_TYPES : [m.type]);
+  const block = ({ type }) => (["skill", "enchant", "rune", "implicit"].includes(type) ? type : "mods");
+  return [
+    ...item.mods.map((m, at) => ({ m, at })).filter(({ m }) => !kinds(m).some((type) => has.has(idOf({ ...m, type })))),
+    ...item.unknown.map((m) => ({ m, at: m.at - 0.5 })),
+  ].map(({ m, at }) => ({ block: block(m), at, text: oneLine(noRolls(m.text)), marks: m.marks ?? [] }));
 }
 
 /** A line without a number, such as "Blood Magic", is searched by being there at all. */
@@ -416,15 +427,16 @@ function merged(item) {
   const by = new Map();
   for (const [at, m] of item.mods.entries()) {
     const kind = EXPLICIT_TYPES.includes(m.type) ? "explicit" : m.type;
-    const key = `${kind}|${m.ref}`;
+    const key = `${kind}|${m.ref}${m.option ? `|${m.value}` : ""}`; // the four legacies on one belt are four mods
     const prev = by.get(key);
-    if (!prev) by.set(key, { ...m, at, count: 1, heads: m.tier ? [m.head] : [] });
+    if (!prev) by.set(key, { ...m, at, count: 1, texts: [m.text], heads: m.tier ? [m.head] : [] });
     else {
       if (m.value !== null) prev.value += m.value;
       if (m.range && prev.range) prev.range = [prev.range[0] + m.range[0], prev.range[1] + m.range[1]];
       if (m.tier && (!prev.tier || m.tier < prev.tier)) prev.tier = m.tier;
       if (m.tier) prev.heads.push(m.head);
       prev.marks = [...prev.marks, ...m.marks];
+      prev.texts.push(m.text);
       prev.count++;
     }
   }
@@ -437,7 +449,7 @@ function statFilter(m, tolerance, { on, priority }) {
   const explicit = EXPLICIT_TYPES.includes(m.type);
   const ids = [...new Set((explicit ? EXPLICIT_TYPES : [m.type]).flatMap((t) => m.ids[t] ?? []))];
   if (!ids.length) return null;
-  const f = { id: `${m.type}:${m.ref}`, stat: ids, label: labelOf(m), value: m.value, ...originOf([m]), ...placeOf([m]), on, priority, rolls: m.rolls ?? null };
+  const f = { id: idOf(m), stat: ids, label: labelOf(m), value: m.value, ...originOf([m]), ...placeOf([m]), on, priority, rolls: m.rolls ?? null };
   if (m.option || m.value === null) { f.exact = true; return f; }
   const v = m.inverted ? -m.value : m.value;
   // A negative trade value means "reduced", where the larger roll is further from zero.
@@ -469,7 +481,16 @@ function placeOf(mods) {
   const rolled = mods.filter((m) => block(m) === "mods"), first = (rolled.length ? rolled : mods).reduce((a, b) => (b.at < a.at ? b : a));
   return { block: block(first), at: first.at, order: orderOf(first) };
 }
-const labelOf = (m) => m.count > 1 ? m.ref.replace("#", String(m.value)) : oneLine(m.text);
+const idOf = (m) => `${m.type}:${m.ref}${m.option ? `:${m.value}` : ""}`;
+/** As on the item. Mods that were added together read like one mod with the sum of their numbers. */
+function labelOf(m) {
+  if (!(m.count > 1)) return oneLine(m.text);
+  const texts = m.texts.map(oneLine), pattern = patternOf(texts[0]);
+  if (!texts.every((t) => patternOf(t) === pattern)) return m.ref.replace("#", String(m.value)); // such as one that adds and one that takes away
+  const all = texts.map(numbersOf), signed = texts[0].match(/[+-]?\d+(?:\.\d+)?/g) ?? [], fixed = (m.ref.match(/#|\d+(?:\.\d+)?/g) ?? []).map((x) => x !== "#"); // a number that is part of the mod's wording stays
+  let i = 0;
+  return pattern.replace(/#/g, () => { const at = i++, sum = all.reduce((n, a) => n + a[at], 0); return fixed[at] ? signed[at] : `${/^\+/.test(signed[at]) ? "+" : ""}${Math.round(sum * 100) / 100}`; });
+}
 function floorNice(v) { return Math.abs(v) >= 10 ? Math.floor(v) : Math.floor(v * 10) / 10; }
 /** Small whole numbers such as +3 to skill levels have no "slightly lower" version worth matching. */
 function lowest(v, tolerance) { return Number.isInteger(v) && v < 10 ? Math.ceil(v * (1 - tolerance)) : floorNice(v * (1 - tolerance)); }

@@ -12,8 +12,11 @@ const plain = (s) => String(s ?? "").replace(/\[([^\]|]+)\|?([^\]]*)\]/g, (_, a,
 const tierOf = (t) => /^[PS]?\d+$/.exec(t ?? "")?.[0] ?? null;
 const byTier = (a, b) => parseInt(a.replace(/\D/, "")) - parseInt(b.replace(/\D/, ""));
 
+/** What the trade site numbers the damage in a list of values with. */
+const DAMAGE = { 4: "fire", 5: "cold", 6: "lightning", 7: "chaos" };
+
 function lineOf({ name, values = [] }) {
-  const shown = values.map((v) => plain(v[0]));
+  const shown = values.map((v) => `${plain(v[0])}${DAMAGE[v[1]] && / Damage\]?$/.test(name) ? ` (${DAMAGE[v[1]]})` : ""}`); // as the game copies it
   const text = plain(name);
   if (/\{\d\}/.test(text)) return text.replace(/\{(\d)\}/g, (_, i) => shown[i] ?? "");
   return shown.length ? (text ? `${text}: ${shown.join(", ")}` : shown.join(", ")) : text;
@@ -44,7 +47,7 @@ export function readListedItem(raw) {
   // As in the game, the first property is often just the kind of item, such as "Belt".
   return {
     name, rarity: raw.rarity ?? [null, "Magic", "Rare", "Unique"][raw.frameType] ?? null, base: base === name ? null : base, type: plain(raw.baseType) || base, itemLevel: raw.ilvl || null,
-    properties: [...properties.slice(0, at), ...perSecond, ...properties.slice(at), ...(sockets ? [`Augment sockets: ${sockets}${names.length ? ` (${names.join(", ")})` : ""}`] : [])],
+    properties: [...properties.slice(0, at), ...perSecond, ...properties.slice(at), ...(sockets ? [`Augment Sockets: ${sockets}${names.length ? ` (${names.join(", ")})` : ""}`] : [])],
     before: mods.before, mods: mods.main,
     level: Number((raw.requirements ?? []).find((r) => plain(r.name) === "Level")?.values?.[0]?.[0]) || null, dps: dps || null,
     flags: [raw.sanctified && "Sanctified", raw.identified === false && "Unidentified", raw.corrupted && "Corrupted", raw.duplicated && "Mirrored"].filter(Boolean),

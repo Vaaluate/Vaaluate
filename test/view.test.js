@@ -24,7 +24,7 @@ test("a divine or more is shown in divine, anything less in exalted", () => {
 });
 test("lines read as they do on the item", () => {
   const texts = linesView(planSearch(item("NewExplicitTypeDefinitions"))).map((l) => l.text);
-  assert.ok(texts.includes("54% total elemental resistance"));
+  assert.ok(texts.includes("54% Total Elemental Resistance"));
   assert.ok(texts.includes("+3 to Level of all Spell Skills"));
   assert.ok(texts.includes("+90 to maximum Mana"));
   assert.ok(texts.includes("Item Level: 81"));
@@ -43,7 +43,7 @@ test("each line shows the tier of the mods behind it, best first", () => {
   const tiers = (n) => Object.fromEntries(linesView(planSearch(item(n))).map((l) => [l.text, l.tiers]));
   const amulet = tiers("NewExplicitTypeDefinitions");
   assert.deepEqual(amulet["+30 to Spirit"], ["P5"]);
-  assert.deepEqual([amulet["+37% to Cold Resistance"], amulet["+17% to Fire and Chaos Resistances"], amulet["54% total elemental resistance"]], [["S2"], ["S1"], []]);
+  assert.deepEqual([amulet["+37% to Cold Resistance"], amulet["+17% to Fire and Chaos Resistances"], amulet["54% Total Elemental Resistance"]], [["S2"], ["S1"], []]);
   assert.deepEqual(amulet["18% increased Rarity of Items found"], []);
   const bow = tiers("FracturedItem");
   assert.deepEqual([bow["Physical DPS: 624.4"], bow["188% increased Physical Damage"], bow["Adds 32 to 59 Physical Damage"]], [[], ["P4", "P4"], ["P1"]], "tiers belong to the mods, not to the numbers they add up to");
@@ -64,7 +64,7 @@ test("a listed item is readable whichever shape its mods arrive in", () => {
     extended: { mods: { explicit: [{ tier: "P5" }, { tier: "S1" }, { tier: "S2" }] }, hashes: { explicit: [["a", [2, 1]], ["b", null]] } },
   });
   assert.deepEqual(strings.mods, [{ text: "+40% to Fire Resistance", tiers: ["S1", "S2"], marks: [] }, { text: "+3 to Spirit", tiers: [], marks: [] }]);
-  assert.deepEqual(strings.properties, ["Quality: +20%", "Lasts 6.5 Seconds", "Amulet", "Augment sockets: 1"]);
+  assert.deepEqual(strings.properties, ["Quality: +20%", "Lasts 6.5 Seconds", "Amulet", "Augment Sockets: 1"]);
   assert.deepEqual(strings.flags, ["Corrupted"]);
   const objects = readListedItem({ name: "", typeLine: "Gold Amulet", desecratedMods: [{ description: "+5 to [Spirit]", mods: [{ tier: "P3" }] }] });
   assert.deepEqual([objects.name, objects.base], ["Gold Amulet", null]);
@@ -112,7 +112,7 @@ test("lines sit where they do on the item, and each still points at its own sear
   const lines = linesView(plan);
   assert.deepEqual(lines.map((l) => l.text), [
     "Item Level: 81", "Allocates Cooked", "18% increased Rarity of Items found", "29% increased Spell Damage", "+90 to maximum Mana",
-    "+30 to Spirit", "+3 to Level of all Spell Skills", "+37% to Cold Resistance", "+17% to Fire and Chaos Resistances", "54% total elemental resistance",
+    "+30 to Spirit", "+3 to Level of all Spell Skills", "+37% to Cold Resistance", "+17% to Fire and Chaos Resistances", "54% Total Elemental Resistance",
   ]);
   for (const l of lines) assert.equal(l.on, plan.filters[l.index].on);
 });
@@ -124,7 +124,7 @@ test("every mod is listed as it is on the item, in the game's order, with totals
   const shown = (mode) => linesView(planSearch(ring, { mode })).filter((l) => ["mods", "totals"].includes(l.block));
   assert.deepEqual(shown("quick").map((l) => l.text), [
     "Adds 11 to 20 Physical Damage to Attacks", "Adds 2 to 47 Lightning damage to Attacks", "36% increased Fire Damage", "+38% to Cold Resistance",
-    "+34% to Lightning Resistance", "22% increased Mana Regeneration Rate", "15% increased Light Radius", "72% total elemental resistance"]);
+    "+34% to Lightning Resistance", "22% increased Mana Regeneration Rate", "15% increased Light Radius", "72% Total Elemental Resistance"]);
   const resists = (mode) => shown(mode).filter((l) => /resistance/i.test(l.text)).map((l) => l.on);
   assert.deepEqual([resists("quick"), resists("exact")], [[true, true, false], [true, true, false]], "each is searched as itself, and never the total");
   const gloves = linesView(planSearch(item("ArmourGloves"))).map((l) => l.text);
@@ -143,9 +143,9 @@ test("currency shows what the stack is worth in divine from one divine up, and i
 });
 test("one short note, about what matters most for the price", () => {
   assert.equal(noteView({ vague: true, missed: ["a", "b"], notes: ["c"] }), "Many matches, so yours may be worth more.");
-  assert.equal(noteView({ missed: ["a", "b"], notes: ["c"] }), "2 of its lines can't be searched.");
+  assert.equal(noteView({ missed: ["a", "b"], notes: ["c"] }), "The grey lines can't be searched.");
   assert.equal(noteView({ notes: ["c", "d"] }), "c");
-  assert.deepEqual(noteView(planSearch(item("CharmQuality"))), "Not in the search: 51% increased Charges");
+  assert.deepEqual(noteView(planSearch(item("CharmQuality"))), "The grey line can't be searched.");
   assert.deepEqual(noteView(planSearch(item("UncutSkillGem"))), null);
   assert.deepEqual(noteView(planSearch(item("NewExplicitTypeDefinitions"))), null);
 });
@@ -170,7 +170,7 @@ test("reduced lines are edited as they read, and searched the way the trade site
 });
 test("the kinds of search", () => {
   const gear = item("NewExplicitTypeDefinitions");
-  assert.deepEqual(modesView(gear, planSearch(gear)).map((m) => m.label), ["Quick Price", "Exact", "Broad", "Craft base"]);
+  assert.deepEqual(modesView(gear, planSearch(gear)).map((m) => m.label), ["Quick Price", "Exact", "Broad", "Craft Base"]);
   assert.deepEqual(modesView(item("MagicItem"), planSearch(item("MagicItem"))).map((m) => m.label), ["Quick Price", "Exact", "Broad"]);
   const less = (tolerance) => modesView(gear, planSearch(gear, { tolerance })).map((m) => m.less ?? "");
   assert.deepEqual([less(0.1), less(0.05)], [["", "", "-10%", ""], ["", "", "-5%", ""]], "Broad says how far it goes, as set in Settings");
@@ -283,7 +283,7 @@ test("a rare item shows its tiers before anything is searched, and other items d
 
 test("a weapon leads with its damage per second, all of it first", () => {
   const seen = (n) => { const i = item(n); return resultView({ item: i, plan: planSearch(i), rates: {}, price: { likely: null } }).lines.slice(0, 3).map((l) => [l.text, l.big ?? "", l.kind ?? ""]); };
-  assert.deepEqual(seen("HighDamageRareItem").slice(0, 2), [["Physical DPS: 1,508", "1,508", "All physical"], ["Quality: 29%", "", ""]]);
+  assert.deepEqual(seen("HighDamageRareItem").slice(0, 2), [["Physical DPS: 1,508", "1,508", "All physical"], ["Quality: +29%", "", ""]]);
   const bow = seen("BowThreeAugments");
   assert.match(bow[0][0], /^Total DPS/); assert.ok(bow[0][1]);
   assert.deepEqual([bow[1][1], bow[2][1]], ["", ""]);
@@ -346,7 +346,7 @@ test("the price list has favourites above currency, one kind at a time, and a se
   const items = (kind, ...names) => [kind, names.map((name) => ({ id: name, name, kind }))], tabula = (base, each) => ({ id: `Tabula Rasa|${base}`, name: "Tabula Rasa", base, kind: "UniqueArmours", each, trend: null });
   const kinds = new Map([items("Currency", "Vaal Orb", "Mirror of Kalandra", "Exalted Orb", "Perfect Jeweller's Orb", "Divine Orb"), items("Runes", "Greater Iron Rune"), ["UniqueArmours", [tabula("Garment", 90), tabula("Runeforged Garment", 4200)]]]);
   const book = { at: 0, rates: { divine: 300 }, prices, trends, kinds }, favourites = [{ id: "Vaal Orb", kind: "Currency" }, { id: "Gone Orb", kind: "Currency" }];
-  const seen = (wanted) => pricesView(book, { exalted: 280 }, 16 * 60_000, wanted).groups.map((g) => [g.title, ...g.rows.map((r) => `${r.name} ${r.amount} ${r.unit}`)]);
+  const seen = (wanted) => pricesView(book, { exalted: 280 }, 16 * 60_000, wanted).groups.map((g) => [g.title, ...g.rows.map((r) => `${r.name}${r.base && `, ${r.base}`} ${r.amount} ${r.unit}`)]);
   assert.deepEqual(seen({ favourites }), [["Favourites", "Vaal Orb 4 exalted"], ["", "Mirror of Kalandra 2,000 divine", "Divine Orb 280 exalted", "Perfect Jeweller's Orb 140 exalted"]]);
   assert.deepEqual(seen({ favourites, kind: "UniqueArmours" }), [["", "Tabula Rasa, Runeforged Garment 15 divine", "Tabula Rasa, Garment 90 exalted"]]);
   assert.deepEqual(seen({ query: "iron rune" }), [["", "Greater Iron Rune 2 exalted"]]);
@@ -384,4 +384,35 @@ test("Verisium items are listed under Expedition, from dear to cheap", () => {
   const seen = pricesView(book, null, 0, { kind: "Expedition" });
   assert.deepEqual([seen.waiting, seen.groups[0].rows.map((r) => r.name)], [false, ["Exceptional Verisium", "Exotic Coinage", "Sun Artifact"]]);
   assert.ok(!kindsView("Expedition").flatMap((g) => g.kinds).some((k) => k.id === "Verisium"));
+});
+
+const seenOn = (name, mode) => { const i = item(name), plan = planSearch(i, { mode }); return { plan, view: searchView(i, plan) }; };
+test("lines that can't be searched stay in their place on the card", () => {
+  const { lines } = seenOn("CharmQuality").view;
+  assert.deepEqual(lines.slice(-3).map((l) => [l.text, !!l.off, l.index === undefined]), [["Used when you are affected by a Slow", false, false], ["Recover 106 Life when Used", false, false], ["51% increased Charges", true, true]]);
+  assert.deepEqual(seenOn("HeartOfTheWell").view.lines.filter((l) => l.off).map((l) => l.text), [..."PPSSS"].map((a) => `Desecrated ${a === "P" ? "Prefix" : "Suffix"}`));
+});
+test("mods that are a choice from a list are told apart", () => {
+  const { plan, view } = seenOn("Mageblood"), legacies = plan.filters.filter((f) => /^Legacy/.test(f.label));
+  assert.deepEqual(view.lines.filter((l) => /^Legacy/.test(l.text)).map((l) => l.text), ["Legacy of Gold", "Legacy of Silver", "Legacy of Quicksilver", "Legacy of Jade"]);
+  assert.equal(new Set(legacies.map((f) => f.id)).size, 4);
+  for (const f of legacies) f.on = true;
+  assert.deepEqual(toQuery(plan).query.stats.flatMap((s) => (s.type === "count" ? [s.filters[0].value.option] : [])), [5, 11, 8, 7]);
+});
+test("numbers read as the game writes them", () => {
+  const { lines } = seenOn("ArmourHighValueRareItem").view, texts = lines.map((l) => l.text);
+  for (const t of ["+326 to Armour", "Armour: 3,075", "Listed for 10 divine"]) assert.ok(texts.includes(t), t);
+  assert.ok(seenOn("RareItem").view.lines.some((l) => l.text === "Critical Hit Chance: 5.00%"));
+});
+test("nothing for sale comes with no word on what it may be worth", () => {
+  const { plan } = seenOn("RareItem");
+  assert.equal(resultView({ item: item("RareItem"), plan: { ...plan, eased: "margin" }, rates: { exalted: 1 }, price: { likely: null } }).note, null);
+});
+test("Exalted Orbs are priced in divine", () => {
+  const { worth } = resultView({ item: item("UncutSkillGem"), plan: { kind: "exchange", tag: "exalted", stack: 14 }, rates: { exalted: 1, divine: 280 }, price: { likely: 1, low: 1, high: 1 } });
+  assert.deepEqual([worth.count, worth.amount, worth.unit], ["14", "0.05", "divine"]);
+});
+test("elemental damage on a listing says which kind it is", () => {
+  const { properties } = readListedItem({ typeLine: "Bow", properties: [{ name: "Bow" }, { name: "[ElementalDamage|Elemental Damage]", values: [["27-36", 4], ["9-13", 5]] }, { name: "Physical Damage", values: [["36-61", 1]] }] });
+  assert.deepEqual(properties.slice(1), ["Elemental Damage: 27-36 (fire), 9-13 (cold)", "Physical Damage: 36-61"]);
 });

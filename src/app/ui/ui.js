@@ -38,9 +38,7 @@ function draw() {
   $("kind").textContent = view.kind ?? ""; $("kind").hidden = !view.kind;
   $("flags").replaceChildren(...markTags(view.flags).map((m, i) => { m.classList.toggle("on", !!view.searched?.includes(view.flags[i])); return m; })); $("flags").hidden = !view.flags?.length;
 
-  $("rate-text").hidden = !view.rate;
-  $("rate-amount").textContent = view.rate?.exalted ?? "";
-  $("rate-age").textContent = view.rate?.age ?? (view.state === "loading" ? "Checking the divine rate" : "Divine rate unavailable");
+  drawRate();
 
   $("modes").hidden = !view.modes?.length;
   $("modes").replaceChildren(...choices(view.modes, (mode) => { changed = false; act.setMode(mode); }));
@@ -81,12 +79,20 @@ function draw() {
   $("detail").textContent = p && view.state === "loading" ? "" : view.detail; // the last price fades instead
   $("trade").hidden = !view.url;
   drawListings();
-  $("tail").hidden = $("trade").hidden && $("listings-toggle").hidden && !view.pages;
+  $("tail").hidden = $("trade").hidden && $("listings-toggle").hidden && $("listing-types").hidden && !view.pages;
   $("db").hidden = $("wiki").hidden = !view.pages;
   showChanged();
   card.classList.toggle("quiet", !p); card.classList.toggle("ready", view.state === "ready");
   place();
 }
+
+function drawRate() {
+  $("rate-text").hidden = !view.rate;
+  $("rate-amount").textContent = view.rate?.exalted ?? "";
+  $("rate-age").textContent = view.rate?.age ?? view.rateNote ?? "";
+}
+/** The divine rate can arrive after the card is drawn. */
+export function setRate(rate) { if (view) { view = { ...view, ...rate }; drawRate(); } }
 
 /** The base on the nameplate works like a line: with the grey bar, only that base is searched. */
 function drawBase(focused) {
@@ -138,16 +144,40 @@ function drawWorth() {
   for (let px = 38; px > 20 && big.scrollWidth > big.clientWidth; ) big.style.fontSize = `${--px}px`;
 }
 
-/** A line's range and mod name show beside its text while it is pointed at, or on top of the line when there is no room beside it. */
+/** Keeps every line in the middle of the card, by leaving as much room on both sides as the wider of its tier and its tag needs. */
+function centre(rows) {
+  const wide = (row, what) => row.querySelector(what)?.offsetWidth ?? 0;
+  const sides = rows.map((row) => Math.max(wide(row, ".tiers"), wide(row, ".marks"), row.querySelector(".range") ? 22 : 0));
+  rows.forEach((row, i) => row.style.setProperty("--side", `${sides[i]}px`));
+}
+/** A line's range and mod name show beside its text while it is pointed at. Where there is no room for both, they take the place of its tier and its tag. */
 function fitExtras() {
   const rows = [...$("mod-lines").children];
-  for (const row of rows) row.classList.remove("tight");
-  const tight = rows.filter((row) => {
-    const text = row.querySelector(".text > span").getBoundingClientRect(), range = row.querySelector(".range")?.getBoundingClientRect(), name = row.querySelector(".mod-name")?.getBoundingClientRect();
-    return (range && range.width && range.right > text.left) || (name && name.left < text.right);
+  for (const row of rows) row.classList.remove("tight-range", "tight-name", "no-name");
+  centre(rows);
+  const at = (row, what) => row.querySelector(what)?.getBoundingClientRect();
+  const found = rows.map((row) => {
+    const text = at(row, ".text > span"), range = at(row, ".range"), name = at(row, ".mod-name");
+    return { row, room: (text.left - row.getBoundingClientRect().left) / size, range: range && range.right > text.left, name: name && name.left < text.right };
   });
-  for (const row of tight) row.classList.add("tight");
+  for (const { row, room, range, name } of found) {
+    row.style.setProperty("--room", `${room - 8}px`);
+    row.classList.toggle("tight-range", !!range); row.classList.toggle("tight-name", !!name);
+  }
+  // A name with a word that is too long even then is left to the tooltip.
+  const names = found.filter((f) => f.name).map(({ row }) => [row, row.querySelector(".mod-name")]);
+  for (const [row, name] of names.filter(([, n]) => n.scrollWidth > n.clientWidth + 1 || n.offsetHeight > 26)) { row.classList.add("no-name"); row.title = name.textContent; }
 }
+
+/** What a list hides past its edges fades out, so that it shows there is more. */
+function fade(box) {
+  box.classList.toggle("above", box.scrollTop > 1);
+  box.classList.toggle("below", box.scrollTop + box.clientHeight < box.scrollHeight - 1);
+}
+for (const id of ["lines", "way-mods"]) $(id).addEventListener("scroll", () => fade($(id)), { passive: true });
+
+/** "27-36 (fire), 9-13 (cold)" with each kind of damage in its own colour instead of a word. */
+const valueOf = (text) => text.split(/(, )/).map((part) => { const [, n, kind] = /^(.+) \((fire|cold|lightning|chaos)\)$/.exec(part) ?? []; return n ? Object.assign(el("span", kind, n), { title: `${kind[0].toUpperCase()}${kind.slice(1)}` }) : part; });
 
 document.fonts.addEventListener("loadingdone", () => { fitExtras(); if (view?.fixed) drawWorth(); }); // the font may arrive after the first price is drawn, and is narrower
 const orb = (unit) => Object.assign(el("img"), { src: `assets/${unit}.png`, alt: ORBS[unit] });
@@ -162,10 +192,14 @@ function amount(into, { amount: n, unit }) {
 function drawLine(l, first) {
   const words = el("span", "", l.text), row = el("div", first ? "line block" : "line", el("span", "text", words, ...(l.from ? [el("span", "from", l.from)] : [])));
   const [label, value] = /^(.+?): (.+)$/.exec(l.text)?.slice(1) ?? [];
-  if (value && (l.block === "numbers" || l.block === "needs")) words.replaceChildren(`${label}: `, el("b", "", value));
+  if (value && (l.block === "numbers" || l.block === "needs")) words.replaceChildren(`${label}: `, el("b", "", ...valueOf(value)));
   row.dataset.block = l.block;
   if (l.big) { row.classList.add("dps"); words.replaceChildren(el("b", "", l.big), " DPS"); if (l.kind) words.after(el("span", "from", l.kind)); }
-  if (l.index === undefined) { row.classList.add("plain"); return row; } // nothing to search for
+  if (l.index === undefined) { // nothing to search for
+    row.classList.add("plain"); row.classList.toggle("off", !!l.off);
+    if (l.marks?.length) row.append(el("span", "marks", ...markTags(l.marks)));
+    return row;
+  }
   row.role = "button"; row.tabIndex = 0; row.dataset.index = l.index;
   row.setAttribute("aria-pressed", l.on);
   if (l.tiers.length || l.rolls) row.prepend(el("span", "tiers", ...(l.tiers.length ? [tierTags(l.tiers)] : []), ...(l.roll ? [el("span", "roll", l.roll)] : []), ...(l.rolls ? [el("span", "range", l.rolls)] : [])));
@@ -288,11 +322,13 @@ function drawListings() {
   const rows = view.listings ?? [];
   endPeek();
   const types = view.listingTypes ?? [];
-  $("listings-toggle").hidden = !rows.length && !(types.length && view.state === "done");
+  $("listings-toggle").hidden = !rows.length;
+  // With no listings there is nothing to open, but the player can still look at other kinds.
+  if (rows.length) $("listings-box").prepend($("listing-types")); else $("tail").prepend($("listing-types"));
   $("listings-toggle").ariaExpanded = String(listingsOpen);
-  $("listings-toggle").firstElementChild.replaceChildren("Listings", el("em", "", rows.length === 0 ? "none" : view.total > rows.length ? `${rows.length} of ${view.total.toLocaleString("en-GB")}` : rows.length === 1 ? "the only one" : `all ${rows.length}`));
+  $("listings-toggle").firstElementChild.replaceChildren("Listings", el("em", "", view.total > rows.length ? `${rows.length} of ${view.total.toLocaleString("en-GB")}` : rows.length === 1 ? "only 1" : `all ${rows.length}`));
   $("listings-box").hidden = $("listings-toggle").hidden || !listingsOpen;
-  $("listing-types").hidden = !types.length;
+  $("listing-types").hidden = !types.length || (!rows.length && view.state !== "done");
   $("listing-type").textContent = types.find((t) => t.on)?.label ?? "";
   $("listing-choices").replaceChildren(...choices(types, (type) => { const lines = picked(); changed = false; openTypes(false); act.setListingType(type, lines, view.base?.on); }));
   // A column that no listing has anything for is left out, such as DPS on a ring.
@@ -322,7 +358,7 @@ function endPeek() { $("peek").hidden = true; card.classList.remove("peeking"); 
 /** The whole listed item, against the card's edge with the nameplates level, for as long as the eye is hovered. It takes the place of the number boxes. */
 function peek(item) {
   const mod = (m) => el("p", `mod ${m.shared?.match ?? ""} b-${m.marks[0] ?? ""}`, ...(m.tiers.length ? [el("span", "tiers", tierTags(m.tiers))] : []), el("span", "text", el("span", "", m.text), ...(m.shared?.own ? [el("span", "from", m.shared.own)] : [])), ...(m.marks.length ? [el("span", "marks", ...markTags(m.marks))] : []));
-  const fact = ({ text, match = "" }) => { const [, label, value] = /^(.+?): (.+)$/.exec(text) ?? []; return el("p", `level ${match}`, el("span", "text", el("span", "", ...(value ? [`${label}: `, el("b", "", value)] : [text])))); };
+  const fact = ({ text, match = "" }) => { const [, label, value] = /^(.+?): (.+)$/.exec(text) ?? []; return el("p", `level ${match}`, el("span", "text", el("span", "", ...(value ? [`${label}: `, el("b", "", ...valueOf(value))] : [text])))); };
   const block = (lines) => (lines.length ? [el("section", "", ...lines)] : []);
   const name = el("h2");
   const box = $("peek");
@@ -334,6 +370,7 @@ function peek(item) {
   );
   box.hidden = false;
   nameOn(name, item.name, item.rarity, item.base, item.sameBase);
+  centre([...box.querySelectorAll(".mod")]);
   box.dataset.plate = PLATES[item.rarity] ?? "white";
   const c = card.getBoundingClientRect(), w = box.offsetWidth * size, h = box.offsetHeight * size, edge = size; // the two share a border
   const left = c.right - edge + w > innerWidth && c.left + edge - w >= 0;
@@ -372,6 +409,7 @@ function place() {
   $("pin").title = $("pin").ariaLabel = locked ? "Unpin it, to move it again" : "Pin it here";
   $("rate").classList.toggle("locked", locked);
   $("unmove").hidden = !spot;
+  fade($("lines"));
   placeList({ x, y, right: x + w + boxes, height: card.hidden ? 640 : card.offsetHeight }, size);
 }
 
@@ -484,6 +522,7 @@ function placeWay() {
   const w = $("way").offsetWidth * size, h = $("way").offsetHeight * size;
   $("way").style.left = `${within(innerWidth * (spot?.x ?? 0.5) - w / 2, EDGE, innerWidth - EDGE - w)}px`;
   $("way").style.top = `${within(innerHeight * (spot?.y ?? 0.14), EDGE, innerHeight - EDGE - h)}px`;
+  fade($("way-mods"));
 }
 
 /** One price tag to the left of each reward's name. */
@@ -546,6 +585,6 @@ $("mark").onpointerup = (e) => {
   drawBox(e); start = null;
   const fits = box.w > 150 && box.h > 80;
   $("mark-save").hidden = !fits;
-  $("mark-next").textContent = fits ? `Not right? Drag again. Once it's saved, press ${$("mark-key").textContent} for prices.` : "That box is too small. Drag again.";
+  $("mark-next").replaceChildren(...(fits ? ["Not right? Drag again. Once it's saved, press ", el("b", "", $("mark-key").textContent), " for prices."] : ["That box is too small. Drag again."]));
 };
 $("mark-save").onclick = () => act.saveArea(box);

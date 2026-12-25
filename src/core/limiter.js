@@ -11,11 +11,9 @@ export class RateLimiter {
     this.sent = good ? saved.sent.filter((s) => s <= now()) : [];
     this.blockedUntil = good && saved.blockedUntil > 0 ? Math.min(saved.blockedUntil, now() + 3600_000) : 0;
     this.known = good;
-    this.own = good && Array.isArray(saved.own) ? saved.own.filter(Number.isFinite) : []; // what this app sent, while `sent` also holds what the site counted from elsewhere
-    this.block = good ? saved.block ?? null : null; // the limit behind the last pause: { max, seconds, used, own }
     this.others = -Infinity; // when requests that weren't ours last turned up in the site's count
   }
-  save() { return this.known ? { rules: this.rules, sent: this.sent, own: this.own, blockedUntil: this.blockedUntil, block: this.block } : null; }
+  save() { return this.known ? { rules: this.rules, sent: this.sent, blockedUntil: this.blockedUntil } : null; }
 
   recent({ seconds }) { const t = this.now(); return this.sent.filter((s) => t - s < seconds * 1000 + LATE_MS); }
   /** Counts requests from elsewhere that another limiter has heard of. */
@@ -37,9 +35,7 @@ export class RateLimiter {
   record() {
     this.sent.push(this.now());
     const longest = Math.max(...this.rules.map((r) => r.seconds)) * 1000 + LATE_MS;
-    this.own.push(this.now());
     this.sent = this.sent.filter((s) => this.now() - s < longest);
-    this.own = this.own.filter((s) => this.now() - s < longest);
   }
   /** Returns how many requests in the last few minutes weren't ours and are news to us. */
   update(status, headers) {
@@ -58,9 +54,6 @@ export class RateLimiter {
     // The server counts requests from the browser too. Catch up if it has seen more than we sent.
     // Those that only a longer window counts are older than the window before it.
     rules.sort((a, b) => a.seconds - b.seconds);
-    const hit = rules.reduce((a, b) => ((b.penalty || 0) > (a?.penalty || 0) ? b : a), null) ?? (status === 429 ? rules.find((r) => r.used >= r.max) : null);
-    if (hit) this.block = { max: hit.max, seconds: hit.seconds, used: hit.used, own: this.own.filter((s) => t - s < hit.seconds * 1000).length };
-    else if (status === 429) this.block = null;
     let shorter = 0, unknown = 0;
     if (rules.some(({ max, seconds, used }) => max > 2 && used - this.recent({ seconds }).length >= 2)) this.others = t;
     for (const { seconds, used } of rules) {

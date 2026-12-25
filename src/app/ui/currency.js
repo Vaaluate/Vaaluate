@@ -6,7 +6,7 @@ const WIDTH = 344, FOLDED = 28, LEAST = 420; // LEAST keeps the list useful besi
 const FIRST = ["Divine Orb", "Chaos Orb", "Orb of Annulment", "Vaal Orb"].map((id) => ({ id, kind: "Currency" })); // until the player picks their own
 
 const saved = (() => { try { return JSON.parse(localStorage.getItem("currency")) ?? {}; } catch { return {}; } })();
-let kind = "Currency", folded = !!saved.folded, favourites = Array.isArray(saved.favourites) ? saved.favourites : FIRST, read = () => null, wanted = false, alone = false, moved = () => {}; // `alone` while there is no card beside it
+let kind = "Currency", folded = !!saved.folded, favourites = Array.isArray(saved.favourites) ? saved.favourites : FIRST, read = () => null, wanted = false, alone = false, crowded = false, moved = () => {}; // `alone` while there is no card beside it, `crowded` while there is no room there
 const save = () => { try { localStorage.setItem("currency", JSON.stringify({ folded, favourites })); } catch { /* it starts afresh next time */ } };
 
 /** `rows({ query, kind, favourites })` gives what to list, or null while there are no prices. `place` puts the list beside the card again. */
@@ -39,11 +39,11 @@ function drawRow(r) {
   const star = el("button", "star", svg("0 0 24 24", STAR));
   star.type = "button"; star.ariaLabel = `Favourite: ${r.name}`; star.setAttribute("aria-pressed", r.favourite);
   star.onclick = () => { favourites = r.favourite ? favourites.filter((f) => f.id !== r.id) : [...favourites, { id: r.id, kind: r.kind }]; save(); drawList(); };
-  return el("li", r.rough ? "rough" : "", picture, Object.assign(el("span", "called", r.name), { title: r.name }), price, graph, el("span", `week ${wayOf(r.change)}`, r.change), star);
+  return el("li", r.rough ? "rough" : "", picture, Object.assign(el("span", "called", r.name.replace(/ (?=\d+\)$)/, "\u00a0"), ...(r.base ? [el("small", "", r.base)] : [])), { title: r.base ? `${r.name}, ${r.base}` : r.name }), price, graph, el("span", `week ${wayOf(r.change)}`, r.change), star);
 }
 
 export function drawList() {
-  $("currency").hidden = !wanted;
+  $("currency").hidden = !wanted || crowded;
   if (!wanted) return;
   $("currency").classList.toggle("folded", folded && !alone);
   $("currency").classList.toggle("alone", alone);
@@ -84,9 +84,10 @@ export function openAlone() {
 /** Left of the card and as tall. Right of it, past the number boxes, where the left has no room, and not at all where neither has. */
 export function placeList({ x, y, right, height }, size) {
   if (!wanted) return;
-  const small = folded && !alone, gap = 8, width = (small ? FOLDED : WIDTH) * size, fits = (at) => at >= 0 && at + width <= innerWidth;
-  const left = [x - gap - width, right + gap].find(fits) ?? (alone ? Math.max(0, Math.min(x, innerWidth - width)) : null);
-  $("currency").hidden = left === null;
+  const small = folded && !alone, gap = 8, width = (small ? FOLDED : WIDTH) * size, fits = ([at, open]) => open >= 0 && open + WIDTH * size <= innerWidth; // folded or not, so that opening it never makes it go
+  const left = [[x - gap - width, x - gap - WIDTH * size], [right + gap, right + gap]].find(fits)?.[0] ?? (alone ? Math.max(0, Math.min(x, innerWidth - width)) : null);
+  crowded = left === null;
+  $("currency").hidden = crowded;
   $("currency").classList.toggle("right", left > x);
   $("currency").style.left = `${left}px`;
   $("currency").style.top = `${small ? y : Math.max(8, Math.min(y, innerHeight - 8 - LEAST * size))}px`;

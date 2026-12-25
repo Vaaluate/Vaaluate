@@ -70,7 +70,7 @@ test("with exchange paused, currency and items still get a price from poe.ninja'
   const checker = new PriceChecker(client, {}, averages);
   const chaos = await checker.checkText("Item Class: Stackable Currency\nRarity: Currency\nVaal Orb\n--------\nStack Size: 1/20\n").catch((e) => e);
   assert.equal(chaos.code, "rate_limited"); // not in the averages here
-  assert.match(chaos.message, /^The trade site has paused this connection\. Try again in 10 minutes\./);
+  assert.match(chaos.message, /^The trade site has paused your searches for a while\. Try again in 10 minutes\./);
   assert.ok((await checker.checkText(rare(0))).price.likely > 0);
   assert.equal(site.calls.exchange, 0);
   assert.equal(checker.divineRate().exalted, 170);
@@ -146,13 +146,13 @@ test("the limit the site doesn't name is kept to, and a pause from it stops ever
   };
   const checker = new PriceChecker(new TradeClient({ league: "L", ...site, fetch }), {}, averages);
   let priced = 0;
-  for (let i = 0; i < 60; i++) { await checker.checkText(rare(i)).then(() => priced++, (e) => assert.match(e.message, /^Slowing down/)); site.wait(6000); }
+  for (let i = 0; i < 60; i++) { await checker.checkText(rare(i)).then(() => priced++, (e) => assert.match(e.message, /^That's a lot of searches in a row/)); site.wait(6000); }
   assert.equal(bans, 0);
   assert.ok(priced >= 12, `priced ${priced}`);
 
   let t = 1e6, calls = 0;
   const client = new TradeClient({ league: "L", now: () => t, fetch: async () => { calls++; return { status: 429, ok: false, headers: new Headers({ "retry-after": "600" }), json: async () => ({}) }; } });
-  await assert.rejects(client.read({ total: 1, url: "", ids: ["a"], query: "q" }), { message: "The trade site has paused this connection for too many requests in a short time. Try again in 10 minutes." });
+  await assert.rejects(client.read({ total: 1, url: "", ids: ["a"], query: "q" }), { message: "The trade site has paused your searches for a while. Try again in 10 minutes." });
   await assert.rejects(client.find({ n: 1 }), { code: "rate_limited" });
   await assert.rejects(client.leagues(), { code: "rate_limited" });
   assert.equal(calls, 1);
@@ -167,7 +167,7 @@ test("requests the site counts together are counted together, and others on the 
   assert.ok(client.limits.search.room() > 0.9);
   used = 24;
   await client.find({ n: 2 });
-  await assert.rejects(client.find({ n: 3 }), { code: "rate_limited", message: /^(That's as many searches as the trade site allows for now|Slowing down)/ });
+  await assert.rejects(client.find({ n: 3 }), { code: "rate_limited", message: /^(That's all the searches the trade site allows for now|That's a lot of searches in a row)/ });
   assert.ok(client.limits.search.crowded());
 });
 test("a search isn't spent when there is no room to read its listings", async () => {
@@ -175,7 +175,7 @@ test("a search isn't spent when there is no room to read its listings", async ()
   await checker.checkText(rare(0));
   while (client.total.wait(2) === 0) { client.total.record(); }
   assert.equal(client.total.wait(), 0, "one is left");
-  await assert.rejects(checker.checkText(rare(1)), { code: "rate_limited", message: /^Slowing down/ });
+  await assert.rejects(checker.checkText(rare(1)), { code: "rate_limited", message: /^That's a lot of searches in a row/ });
   assert.equal(site.calls.search, 1);
   assert.ok((await checker.checkText(rare(0))).price.likely > 0, "the same item again costs nothing");
 });
@@ -201,11 +201,10 @@ test("sellers who ask for another currency still give a price", async () => {
   const { price } = await new PriceChecker(new TradeClient({ league: "L", fetch, now: () => t, sleep: async (ms) => { t += ms; } }), {}, () => market.getBook()).checkText(text("UniqueItem"));
   assert.equal(price.likely, 0.75);
 });
-test("a pause names the limit that was hit and how much of it was ours", async () => {
+test("a pause says how long it lasts", async () => {
   const headers = new Headers({ "x-rate-limit-rules": "Ip", "x-rate-limit-ip": "5:10:60,30:300:600", "x-rate-limit-ip-state": "1:10:0,31:300:600", "retry-after": "600" });
   const client = new TradeClient({ league: "L", now: () => 1e6, fetch: async () => ({ status: 429, ok: false, headers, json: async () => ({}) }) });
-  await assert.rejects(client.find({ n: 1 }), { message: "The trade site has paused this connection. Try again in 10 minutes. It allows 30 searches in 5 minutes and counted 31. Vaaluate sent 1 of them." });
-  await assert.rejects(client.find({ n: 2 }), { message: /Vaaluate sent 1 of them/ });
+  await assert.rejects(client.find({ n: 1 }), { message: "The trade site has paused your searches for a while. Try again in 10 minutes." });
 });
 
 test("a cheap unique that has been up for hours with instant buyout counts, as a unique's copies are alike", async () => {

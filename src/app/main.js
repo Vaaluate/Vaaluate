@@ -68,7 +68,7 @@ function askLeague(next) {
 /** Whatever goes wrong with an item, the player is told, because the overlay is already in front of the game. */
 async function check(text) {
   const id = ++job;
-  try { await checkItem(id, text); } catch { if (id === job) { current = null; send({ state: "done", name: "Can't read this item", detail: "Something in its text wasn't understood.", fresh: true }); } }
+  try { await checkItem(id, text); } catch { if (id === job) { current = null; send({ state: "done", name: "Can't read this item", detail: "Something on this item is new to Vaaluate.", fresh: true }); } }
 }
 async function checkItem(id, text) {
   if (askLeague(() => check(text))) return;
@@ -108,12 +108,12 @@ async function start(id, item, mode, fresh, asked = false) {
   current = { item, plan, url: null, trend: null, priced };
   if (waitsForSearch(item) && !asked) {
     const result = priced.get(tabOf(plan));
-    if (!result) return send({ ...readyView(item, plan), fresh });
+    if (!result) { if (!checker.divineRate() && !warming) warmUp(); return send({ ...readyView(item, plan), fresh }); }
     current = { ...current, plan: result.plan, url: result.url, result };
     return send(resultView({ item, ...result }));
   }
   const view = { state: "loading", ...searchView(item, plan), detail: "Checking listings" };
-  if (fresh) send({ ...view, fresh }); else ui.update(view);
+  if (fresh) send({ ...view, fresh }); else ui.update({ ...view, ...rateNow("loading") });
   if (!demo) showTrend(id, item);
   await run(id, plan, true);
 }
@@ -146,7 +146,7 @@ async function run(id, plan, auto, fit = true) {
     const { item } = current;
     if (e.code === "refused" && askLeague(() => start(++job, item, modeFor(item), true, true))) return;
     current = { ...current, plan };
-    send({ state: "done", ...searchView(current.item, plan), trend: current.trend, detail: e instanceof TradeError ? e.message : "The answer couldn't be read. Try again in a moment.", failed: true, waitMs: e.code === "rate_limited" ? e.retryMs : 0 });
+    send({ state: "done", ...searchView(current.item, plan), trend: current.trend, detail: e instanceof TradeError ? e.message : "The trade site's answer couldn't be read. Try again in a moment.", failed: true, waitMs: e.code === "rate_limited" ? e.retryMs : 0 });
   }
 }
 
@@ -170,10 +170,19 @@ async function checkRewards({ words, error }) {
   const scaled = rows.map((r) => ({ ...r, x: r.x / devicePixelRatio, y: r.y / devicePixelRatio, bottom: r.bottom / devicePixelRatio }));
   const update = (priced, rates) => id === job && (ui.showTags(rewardTags(priced, rates)), true);
   update(scaled, {});
-  try { await market.priceRows(scaled, update); } catch (e) { if (id === job) say("No prices right now", e instanceof TypeError ? "The answer couldn't be read." : e.message); }
+  try { await market.priceRows(scaled, update); } catch (e) { if (id === job) say("No prices right now", e instanceof TypeError ? "The prices couldn't be read. Try again in a moment." : e.message); }
 }
 
-const send = (view) => { ui.show({ ...view, list: !demo && !!current, rate: rateView(checker.divineRate(), Date.now()) }); if (!demo && view.state === "done") ui.drawList(); }; // the divine rate may be new
+/** The divine rate at the top of the card. What it says without one depends on whether it is on its way. A message has none. */
+let warming = 0;
+const rateNow = (state) => ({ rate: rateView(checker.divineRate(), Date.now()), rateNote: !current ? "" : warming || state === "loading" ? "Checking the divine rate" : "Divine rate unavailable" });
+/** Asks for the divine rate ahead of a search, which costs the trade site nothing. */
+function warmUp() {
+  if (demo) return;
+  warming++;
+  checker.getRates().then(() => keep("rates", checker.rates), () => {}).finally(() => { warming--; if (current) ui.setRate(rateNow()); });
+}
+const send = (view) => { ui.show({ ...view, list: !demo && !!current, ...rateNow(view.state) }); if (!demo && view.state === "done") ui.drawList(); }; // the divine rate may be new
 
 ui.connect({
   demo: !!demo,
@@ -239,7 +248,6 @@ if (demo) {
   await listen("hide", () => { job++; current = null; ui.hide(); });
   await listen("league", ({ payload }) => { client.league = payload; book = null; });
   await listen("settings", () => boot().then((b) => { apply(b.settings); ui.setUpdate(b.update); }));
-  const warmUp = () => { checker.getRates().then(() => keep("rates", checker.rates), () => {}); };
   await listen("game-found", () => { warmUp(); loadLeagues().catch(() => {}); });
   if (playing) warmUp(); // the game was there before this page
   loadLeagues().catch(() => {});

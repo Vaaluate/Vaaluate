@@ -95,7 +95,7 @@ pub fn open(app: &AppHandle) {
         // Short screens get a shorter window, which scrolls.
         let room = app.primary_monitor().ok().flatten().map_or(f64::MAX, |m| f64::from(m.size().height) / m.scale_factor() - 100.0);
         let _ = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::App("app/settings/index.html".into()))
-            .title("Vaaluate settings").inner_size(600.0, room.min(500.0)).resizable(false).maximizable(false).center().build();
+            .title("Vaaluate settings").inner_size(600.0, room.min(if app.state::<App>().first_run { 542.0 } else { 500.0 })).resizable(false).maximizable(false).center().build();
     });
 }
 
@@ -110,6 +110,8 @@ pub struct Info {
     /// This copy came from the installer, so it can update itself.
     installed: bool,
     just_updated: bool,
+    /// Vaaluate has only just been put on this computer, so the player may not know what to press.
+    first_run: bool,
     browser: Known,
 }
 #[tauri::command]
@@ -119,7 +121,7 @@ pub async fn settings_info(app: AppHandle, state: State<'_, App>, link: State<'_
     Ok(Info {
         browser, keys: now.keys().map(shown),
         settings: now, leagues: state.leagues.lock().unwrap().clone(), version: app.package_info().version.to_string(),
-        update: state.update.lock().unwrap().clone(), installed: installed(), just_updated: std::env::args().any(|a| a == UPDATED),
+        update: state.update.lock().unwrap().clone(), installed: installed(), just_updated: std::env::args().any(|a| a == UPDATED), first_run: state.first_run,
     })
 }
 

@@ -28,9 +28,10 @@ async function draw() {
   const options = leagues.some((l) => l.id === s.league) ? leagues : [{ id: s.league, text: s.league }, ...leagues];
   $("league").replaceChildren(...options.map((l) => new Option(l.text, l.id, false, l.id === s.league)));
   $("margin").value = s.roll_margin; $("size").value = s.card_size;
+  $("welcome").hidden = !info.first_run; $("welcome-key").textContent = info.keys[SLOT.hotkey];
   $("area").hidden = !!s.rune_area;
   $("forget").hidden = !s.rune_area;
-  $("update").textContent = update ? `Version ${update.version} is out. ${info.installed ? "Vaaluate closes, updates and opens again." : ""}` : info.just_updated ? `Updated to version ${info.version}.` : "";
+  $("update").textContent = update ? `Version ${update.version} is out.` : info.just_updated ? `Updated to version ${info.version}.` : "";
   drawBrowser(info);
   $("check").textContent = !update ? "Check for updates" : info.installed ? `Update to ${update.version}` : "Open the download page";
   $("check").classList.toggle("go", !!update);

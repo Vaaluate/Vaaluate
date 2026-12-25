@@ -10,7 +10,7 @@ export function isItemText(text) {
 
 /** Reads the text the game puts on the clipboard, in the plain (Ctrl+C) or detailed (Ctrl+Alt+C) form. */
 export function parseItem(text) {
-  if (!isItemText(text)) throw new Error("That isn't Path of Exile 2 item text (English client).");
+  if (!isItemText(text)) throw new Error("Copy an item from Path of Exile 2, with the game set to English.");
   const sections = text.replace(/\u200b/g, "").split(/\r?\n/).join("\n").split(/\n?^-{8}$\n?/m)
     .map((s) => s.split("\n").map((l) => l.trim()).filter(Boolean)).filter((s) => s.length);
   if (sections[0].at(-1)?.startsWith("You cannot use this item")) {
@@ -139,13 +139,13 @@ function readMods(item, lines, detailed) {
       i += used - 1;
     } else {
       const rune = / \(rune\)$/.test(lines[i]);
-      item.unknown.push({ text: lines[i].replace(/ \(rune\)$/, ""), type: rune ? "rune" : detailed ? head?.type ?? null : "explicit" });
+      item.unknown.push({ at: item.mods.length, text: lines[i].replace(/ \(rune\)$/, ""), type: rune ? "rune" : detailed ? head?.type ?? null : "explicit" });
     };
   }
 }
 
-/** Takes out what a number could have rolled, such as "(20-25)" or "(-8--6)". */
-export const noRolls = (text) => text.replace(/\(-?[\d.]+--?[\d.]+\)/g, "");
+/** Takes out what a number could have rolled, such as "(20-25)" or "(-8--6)". "(...)" stands for a choice of words. */
+export const noRolls = (text) => text.replace(/\((?:-?[\d.]+--?[\d.]+|\.\.\.)\)/g, "");
 
 function readHeader(text) {
   const label = text.split(" — ")[0];
