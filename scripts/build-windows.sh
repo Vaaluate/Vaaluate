@@ -15,9 +15,9 @@ cp "src-tauri/target/$target/release/WebView2Loader.dll" LICENSE "$app/"
 cp "src-tauri/target/$target/release/vaaluate-link.exe" scripts/installer/browser-link.json "$app/"
 rm -rf "$app/browser-extension"
 cp -r extension "$app/browser-extension"
-# The pictures stay on GitHub.
-sed '/<img /d' README.md > "$app/README.md"
-{ cat THIRD_PARTY_NOTICES.txt; echo; } > "$app/THIRD_PARTY_NOTICES.txt"
+# The pictures stay on GitHub, so the banner becomes a plain title.
+sed -e '1s/.*/# Vaaluate/' -e '/<img /d' -e 's#(docs/THIRD_PARTY#(THIRD_PARTY#' -e 's#(docs/#(https://github.com/Vaaluate/Vaaluate/blob/main/docs/#' README.md > "$app/README.md"
+{ cat docs/THIRD_PARTY_NOTICES.txt; echo; } > "$app/THIRD_PARTY_NOTICES.txt"
 python3 scripts/rust-licences.py >> "$app/THIRD_PARTY_NOTICES.txt"
 version=$(python3 -c 'import json; print(json.load(open("src-tauri/tauri.conf.json"))["version"])')
 makensis -V2 -DVERSION="$version" -DFILES="$app" -DOUT="$out/Vaaluate-Setup.exe" scripts/installer/vaaluate.nsi

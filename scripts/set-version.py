@@ -12,3 +12,7 @@ lock = home / "src-tauri/Cargo.lock"
 text, count = re.subn('(name = "vaaluate-link"\nversion = ")[^"]+', rf"\g<1>{new}", lock.read_text())
 assert count == 1
 lock.write_text(text)
+badge = home / "docs/pictures/badges/version.svg"
+text, count = re.subn(r"\d+\.\d+\.\d+", new, badge.read_text())
+assert count == 3, badge
+badge.write_text(text)

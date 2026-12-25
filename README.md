@@ -1,6 +1,6 @@
-<p align="center"><img src="src-tauri/icons/icon.png" width="160" alt="Vaaluate icon: a glowing V in cracked stone"></p>
+<p align="center"><img src="docs/pictures/banner.webp" alt="Vaaluate"></p>
 
-<h1 align="center">Vaaluate</h1>
+<p align="center"><a href="https://github.com/Vaaluate/Vaaluate/releases/latest"><img src="docs/pictures/badges/version.svg" alt="Version"></a> <img src="docs/pictures/badges/windows.svg" alt="Windows 10 and 11"> <a href="LICENSE"><img src="docs/pictures/badges/licence.svg" alt="MIT licence"></a></p>
 
 <p align="center"><b>An ultra-lightweight price checker for Path of Exile 2.</b></p>
 
@@ -44,13 +44,13 @@ Right-click the Vaaluate icon in the system tray and choose **Settings** to chan
 
 Open the Runeshape Combinations window and press `Ctrl+Shift+D`. The first time, drag a box around the window. After that, prices show beside each reward.
 
-<p align="center"><img src="docs/pictures/runeshape.png" width="538" alt="The Runeshape Combinations window with a price in exalted beside each of its seven rewards, the dearest in red"></p>
+<p align="center"><img src="docs/pictures/runeshape.png" width="420" alt="The Runeshape Combinations window with a price in exalted beside each of its seven rewards, the dearest in red"></p>
 
 ## Waystone check
 
 Hover over a waystone and press `Ctrl+Shift+W`. Click any mod that's dangerous for your build, and it shows in red at the top of every waystone you check from then on.
 
-<p align="center"><img src="docs/pictures/waystone.png" width="414" alt="The waystone screen: 2 dangerous mods in red at the top, then the other mods, then pack size, waystone drop chance, revives, monster rarity and monster effectiveness"></p>
+<p align="center"><img src="docs/pictures/waystone.png" width="420" alt="The waystone screen: 2 dangerous mods in red at the top, then the other mods, then pack size, waystone drop chance, revives, monster rarity and monster effectiveness"></p>
 
 ## Is it safe to use?
 
@@ -68,6 +68,6 @@ Send feedback [here](https://github.com/Vaaluate/Vaaluate/issues/new?template=fe
 
 ## Licence
 
-Free and open source under the [MIT licence](LICENSE). Credits are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Item pictures belong to Grinding Gear Games.
+Free and open source under the [MIT licence](LICENSE). Credits are in [THIRD_PARTY_NOTICES.txt](docs/THIRD_PARTY_NOTICES.txt). Item pictures belong to Grinding Gear Games.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
