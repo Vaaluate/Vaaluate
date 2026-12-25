@@ -30,10 +30,10 @@ export function toLines(words) {
  * `count` is null when the name is clear but the number in front of it isn't: a guess could be ten times out.
  */
 export function readReward(text) {
-  const gem = /\b(Skill|Support|Spirit)\b\s*(?:Leve[l1I]\s*([\dOlI]+))?\s*[:;.]\s*(.+)$/i.exec(text);
+  const gem = GEM.exec(text);
   if (gem) {
-    const hit = closest(gem[3], (r) => r.kind === "gem");
-    return hit && { name: hit.name, kind: "gem", count: 1, level: gem[2] ? digits(gem[2]) : null };
+    const [, level, title] = gem, hit = nearestGem(title), number = /(?:^|\s)([\dOlI]{1,2})$/.exec(level);
+    return hit && (!level || number) ? { name: hit.name, kind: "gem", count: 1, level: number && digits(number[1]) } : { name: "", kind: "unread", count: 1, level: null };
   }
   const other = (r) => r.kind !== "gem";
   // The number goes first, or a long name would take "IX" for a few misread letters of its own.
@@ -50,6 +50,13 @@ export function readReward(text) {
     return { name: hit.name, kind: hit.kind, count: null, level: null };
   }
   return null;
+}
+// "Skill Level 20: Rain of Blades" or "Support: Healing Runes". What stands before the colon is only ever a level.
+const GEM = /\b(?:Skill|Support|Spirit)\b\s*([^:;.]{0,12}?)\s*[:;.]\s*(.+)$/i;
+/** There are few gems, and the window says which rows are one. So a badly misread name will do, if no other gem comes near it. */
+function nearestGem(text) {
+  const key = squash(text), [first, second] = REWARDS.filter((r) => r.kind === "gem").map((r) => ({ r, off: distance(key, r.key) })).sort((a, b) => a.off - b.off);
+  return first.off <= 1 || (first.off <= first.r.key.length * 0.4 && second.off - first.off >= 3) ? first.r : null;
 }
 // "3x Chaos Orb", with bits of the rune icons in front or not. Screen readers often take 1 and 0 for letters.
 const NUMBERED = /(?:^|\s)([\dIlO|]{1,3})\s?[xX×]\s+(.+)$/;
@@ -96,7 +103,7 @@ export function readPanel(words) {
     const reward = readReward(l.text);
     // "3x" on its own to the left means a word between was missed, so this could be the wrong kind of orb.
     if (reward?.count === null && lines.some((o) => o.right < l.x && Math.abs(o.y - l.y) < l.bottom - l.y && /^[\dIlO|]{1,3}[xX×]$/.test(o.text))) return [];
-    return reward ? [{ ...reward, listed: reward.kind === "random" || LISTED.test(l.text), x: l.x, y: l.y, right: l.right, bottom: l.bottom }] : [];
+    return reward ? [{ ...reward, listed: reward.kind === "random" || (reward.kind !== "unread" && LISTED.test(l.text)), x: l.x, y: l.y, right: l.right, bottom: l.bottom }] : [];
   });
   // Rewards all end at the window's right edge. If the marked box is a little too big, loot beside the window doesn't.
   const near = (a, b) => Math.abs(a.right - b.right) < 2 * Math.max(a.bottom - a.y, b.bottom - b.y);
@@ -106,8 +113,12 @@ export function readPanel(words) {
   return title || rows.some((r) => r.listed) ? rows.map(({ listed, ...r }) => r) : [];
 }
 
-/** The better of two readings of the same picture: the one that made out more amounts, then more rewards. */
+/** Two readings of the same picture put together. Each row is taken from the one that made out more of it. */
 export function readBest(readings) {
-  const good = (rows) => rows.filter((r) => r.count).length * 100 + rows.length;
-  return readings.map(readPanel).reduce((best, rows) => (good(rows) > good(best) ? rows : best));
+  const worth = (r) => (r.kind === "unread" ? 0 : r.count ? 2 : 1), rows = [];
+  for (const r of readings.flatMap(readPanel)) {
+    const i = rows.findIndex((o) => Math.abs((o.y + o.bottom) - (r.y + r.bottom)) < o.bottom - o.y);
+    if (i < 0) rows.push(r); else if (worth(r) > worth(rows[i])) rows[i] = r;
+  }
+  return rows.sort((a, b) => a.y - b.y);
 }

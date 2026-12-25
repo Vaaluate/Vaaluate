@@ -4,7 +4,7 @@ members = ["link"]
 default-members = [".", "link"]
 
 [workspace.package]
-version = "0.4.14"
+version = "0.4.15"
 
 [package]
 name = "vaaluate"

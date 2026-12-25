@@ -10,6 +10,8 @@ const MORE_TYPES = ["Essences", "Fragments", "SoulCores", "Idols", "Abyss", "Bre
 const UNIQUE_TYPES = ["UniqueArmours", "UniqueWeapons", "UniqueAccessories", "UniqueJewels", "UniqueFlasks", "UniqueCharms", "UniqueTablets", "UniqueSanctumRelics"];
 export const KINDS = [...TYPES, ...MORE_TYPES, ...UNIQUE_TYPES];
 const KEEP_MS = 30 * 60_000;
+const GEM_MS = 3 * 3600_000; // a gem costs two requests, and its price is a rough one anyway
+const LONGEST_MS = 5 * 60_000; // a pause longer than this isn't waited for
 const RETRY_MS = 5 * 60_000; // an hour that has just finished can take a while to appear
 const THIN = 1; // less than a divine traded recently makes the average a rough one
 
@@ -131,29 +133,56 @@ export class Market {
     const out = rows.map((r) => ({ ...r, price: this.known(r, book) }));
     if (update(out, book.rates) === false) return out;
     const waiting = out.filter((r) => !r.price).sort((a, b) => (b.level ?? 0) - (a.level ?? 0)); // level 20 gems are worth most, so they go first
-    let paused = false;
-    for (const r of waiting) {
-      if (!paused) {
-        try { r.price = withTotal(r, await this.ask(r, book)); } catch (e) { paused = e.code === "rate_limited" || e.code === "offline"; r.price = { none: paused ? "later" : "unknown" }; }
-      } else r.price = { none: "later" };
+    for (let i = 0, paused = false; i < waiting.length; i++) {
+      const r = waiting[i];
+      try {
+        if (paused) throw paused;
+        r.price = withTotal(r, await this.ask(r, book));
+      } catch (e) {
+        if (e.code === "rate_limited" && e.retryMs <= LONGEST_MS) { // the tags stay up, so the rest come in as the limit allows
+          if (!(await this.waitForRoom(() => update(out, book.rates) !== false))) return out;
+          i--; continue;
+        }
+        if (e.code === "rate_limited" || e.code === "offline") paused = e;
+        r.price = { none: paused ? "later" : "unknown" };
+      }
       if (update(out, book.rates) === false) return out;
     }
     return out;
   }
+  /** Until one more gem can be looked up with room left for a price check. False if nobody is looking any more. */
+  async waitForRoom(looking) {
+    do { if (!looking()) return false; await this.client.sleep(2000); } while (this.client.busy(4));
+    return looking();
+  }
+
+  /** Gem prices outlive a restart. */
+  saveAsked() {
+    for (const [key, { at }] of this.asked) if (this.client.now() - at >= GEM_MS) this.asked.delete(key);
+    this.store?.save([...this.asked]);
+  }
+  loadAsked(store) {
+    this.store = store;
+    try { for (const [key, hit] of store.load() ?? []) if (typeof key === "string" && Number.isFinite(hit?.at) && hit.at <= this.client.now() && hit.price && (hit.price.none || hit.price.each > 0)) this.asked.set(key, hit); } catch { /* it asks again */ }
+  }
 
   known(r, book) {
-    if (r.kind === "quest" || r.kind === "random") return { none: r.kind };
+    if (r.kind === "quest" || r.kind === "random" || r.kind === "unread") return { none: r.kind };
     const p = book.prices.get(r.name);
     if (p) return withTotal(r, p);
     return r.kind === "gem" || ITEMS.get(`ITEM|${r.name}`)?.tradeTag ? undefined : { none: "unknown" };
   }
 
-  /** One lookup on the trade site, remembered for half an hour because the site limits how often it may be asked. */
+  /** One lookup on the trade site, remembered for a while because the site limits how often it may be asked. */
   async ask(r, book) {
-    const key = `${book.league}|${r.name}|${r.level}`, hit = this.asked.get(key);
-    if (hit && this.client.now() - hit.at < KEEP_MS) return hit.price;
+    const key = `${book.league}|${r.name}|${r.level}`, now = this.client.now(), hit = this.asked.get(key);
+    if (hit && now - hit.at < (r.kind === "gem" && !hit.price.none ? GEM_MS : KEEP_MS)) return hit.price;
+    // Any level will do for a plain gem, so it can't be worth more than one of level 20.
+    const best = r.kind === "gem" && !r.level && this.asked.get(`${book.league}|${r.name}|20`);
+    if (best && now - best.at < GEM_MS && best.price.each <= 1) return best.price;
     let found;
     if (r.kind === "gem") {
+      this.client.hold(2);
       const { listings, total } = await this.client.search(gemQuery(r));
       found = estimate(listings, book.rates, total);
     } else {
@@ -162,6 +191,7 @@ export class Market {
     }
     const price = found.likely == null ? { none: "unlisted" } : { each: found.likely, rough: r.kind === "gem" || found.confidence !== "high" };
     this.asked.set(key, { at: this.client.now(), price });
+    this.saveAsked();
     return price;
   }
 }

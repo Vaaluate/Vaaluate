@@ -303,7 +303,7 @@ const precise = (n) => (n >= 1000 ? Math.round(n) : n >= 100 ? Math.round(n * 10
 /** Three digits below ten, where a rounded one would be far off, and otherwise as `tidy` has it. */
 const short = (n) => (n < 10 ? precise(n) : tidy(n));
 
-const NO_PRICE = { quest: "Can't be traded", random: "Random", later: "Try again soon", unknown: "No price", unlisted: "None for sale" };
+const NO_PRICE = { quest: "Can't be traded", random: "Random", unread: "Can't read", later: "Try again soon", unknown: "No price", unlisted: "None for sale" };
 
 /** The tag beside each Runeshape reward, in exalted, or divine from one up, so that they compare at a glance. The most valuable one is marked. */
 export function rewardTags(rows, rates) {

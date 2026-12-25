@@ -51,6 +51,9 @@ export class TradeClient {
     if (wait > MAX_QUEUE_MS) throw pacing(this.total, wait);
   }
 
+  /** Whether this many requests would have to wait. */
+  busy(count) { return !!Math.max(this.total.wait(count), this.limits.search.wait(), this.limits.fetch.wait()); }
+
   saveLimits() { this.store?.save(Object.fromEntries(Object.entries(this.limits).concat([["total", this.total]]).map(([kind, l]) => [kind, l.save()]))); }
 
   /** How much is left for extras of one kind, from 0 to 1. */

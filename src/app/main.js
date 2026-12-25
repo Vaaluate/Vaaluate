@@ -35,6 +35,7 @@ const checker = new PriceChecker(client, {}, demo ? undefined : (recent) => (rec
 const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* it is asked for again next time */ } };
 const saved = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 if (!demo) checker.rates = saved("rates");
+if (!demo) market.loadAsked({ load: () => saved("gems"), save: (gems) => keep("gems", gems) });
 // How long a search may be is learned from a refusal, which costs a request. It is asked again after a day.
 let learned = saved("mostMods");
 if (Date.now() - learned?.at < 86_400_000) checker.mostLines = learned.lines;

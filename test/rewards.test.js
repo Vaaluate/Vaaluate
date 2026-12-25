@@ -36,6 +36,14 @@ test("of two readings of the picture, the one with more of the amounts counts", 
   for (const both of [[poor, good], [good, poor], [[], good], [good, []]]) assert.deepEqual(readBest(both).map((r) => r.count), [10, 2]);
   assert.deepEqual(readBest([[], []]), []);
 });
+test("a gem's name can be badly misread, but never taken for another, and one that can't be read is still listed", () => {
+  assert.deepEqual(read("Skill RP 20: Ea) March"), [1, "Eternal March", 20]);
+  assert.deepEqual(read("Skill Level 2O: Etemal Mach"), [1, "Eternal March", 20]);
+  assert.deepEqual([read("Skill Level 20: Fire Storm"), read("Skill Leve: Skyfall")], [[1, "", null], [1, "", null]]);
+  const panel = readPanel([...words("Skill: Skyfall", 410, 50), ...words("Skill Level 20: Eeehs arch", 410, 90)]);
+  assert.deepEqual(rewardTags(panel.map((r) => ({ ...r, price: r.kind === "unread" ? { none: "unread" } : undefined })), {}).map((t) => t.note), ["Checking", "Can't read"]);
+  assert.deepEqual(readPanel(words("Grants Skill: Level 11 Chaos Bolt", 410, 50)), [], "an item in the stash");
+});
 test("a tooltip beside a row and loot on the ground are left out", () => {
   const rows = readPanel([
     ...words("Runeshape Combinations", 280, 80), ...words("1x Aldur's Legacy", 410, 135), ...words("1x Olroth's Boon", 410, 394),
@@ -64,7 +72,7 @@ function market({ search } = {}) {
   const page = { core: { primary: "divine", rates: { exalted: 300, chaos: 25 } }, items: [{ id: "a", name: "Aldur's Legacy" }, { id: "c", name: "Chaos Orb" }, { id: "d", name: "Divine Orb" }],
     lines: [{ id: "a", primaryValue: 120, volumePrimaryValue: 900 }, { id: "c", primaryValue: 0.04, volumePrimaryValue: 0.2 }, { id: "d", primaryValue: 1, volumePrimaryValue: 9000 }] };
   const listings = [200, 210, 220, 230, 240].map((amount, i) => ({ amount, currency: "exalted", seller: `s${i}` }));
-  const client = { league: "L", now: () => t, search: async (q) => { asked.push(q); return search ? search(asked.length) : { total: 5, listings }; }, exchange: async () => ({ offers: [], total: 0 }) };
+  const client = { league: "L", now: () => t, hold: () => {}, busy: () => false, sleep: async (ms) => { t += ms; }, search: async (q) => { asked.push(q); return search ? search(asked.length) : { total: 5, listings }; }, exchange: async () => ({ offers: [], total: 0 }) };
   return { m: new Market(client, async (l, type) => { pages.push(type); if (type === "Ritual") throw new Error("down"); return page; }), asked, pages, wait: (ms) => { t += ms; } };
 }
 const row = (name, count = 1, kind = null, level = null) => ({ name, count, kind, level, x: 100, y: 10, bottom: 30 });
@@ -84,17 +92,39 @@ test("prices rewards from poe.ninja and level 20 gems from listings, and says wh
   assert.deepEqual(asked, [gemQuery({ name: "Skyfall", level: 20 })]);
   assert.deepEqual(asked[0].query.filters.misc_filters.filters, { corrupted: { option: "false" }, gem_level: { min: 20, max: 20 } });
 });
+test("gems past the limit come in by themselves while the tags are up", async () => {
+  let turns = 0, looking = true;
+  const wait = () => { throw Object.assign(new Error("wait"), { code: "rate_limited", retryMs: 60_000 }); }, found = { total: 5, listings: [3, 3, 3, 3, 3].map((amount, i) => ({ amount, currency: "exalted", seller: `s${i}` })) };
+  const { m } = market({ search: () => (++turns === 2 ? wait() : found) }), seen = [];
+  const out = await m.priceRows([row("Skyfall", 1, "gem", 20), row("Leylines", 1, "gem", 20)], (r) => { seen.push(r.map((x) => x.price?.each ?? x.price?.none ?? "-").join()); });
+  assert.deepEqual([out.map((r) => r.price.each), seen.includes("3,-"), seen.includes("3,later")], [[3, 3], true, false]);
+  const stop = market({ search: wait });
+  stop.m.client.sleep = async () => { looking = false; };
+  await stop.m.priceRows([row("Skyfall", 1, "gem", 20)], () => looking);
+  assert.equal(stop.asked.length, 1, "closing the tags ends the waiting");
+});
+test("a plain gem isn't looked up when one of level 20 is worth an exalted or less, and prices outlive a restart", async () => {
+  const cheap = () => ({ total: 5, listings: [1, 1, 1, 1, 1].map((amount, i) => ({ amount, currency: "exalted", seller: `s${i}` })) }), a = market({ search: cheap }), rows = [row("Skyfall", 1, "gem"), row("Skyfall", 1, "gem", 20)];
+  let kept;
+  a.m.loadAsked({ load: () => null, save: (gems) => { kept = JSON.parse(JSON.stringify(gems)); } });
+  assert.deepEqual((await a.m.priceRows(rows, () => {})).map((r) => r.price.each), [1, 1]);
+  assert.equal(a.asked.length, 1);
+  const b = market({ search: cheap });
+  b.m.loadAsked({ load: () => [...kept, "odd", ["x", null]], save: () => {} });
+  await b.m.priceRows(rows, () => {});
+  assert.equal(b.asked.length, 0);
+});
 test("rewards are compared in exalted and divine, whatever they are traded for", () => {
   const priced = (each, count, as) => ({ ...row("X", count), price: { each, total: each * count, as } });
   const tags = rewardTags([priced(1, 2, { unit: "divine", each: 0.0029 }), priced(2.44, 3, { unit: "chaos", each: 0.177 }), priced(223, 2, { unit: "chaos", each: 16.2 })], { exalted: 1, chaos: 14, divine: 344 });
   assert.deepEqual(tags.map((t) => `${t.amount} ${t.unit}`), ["2 exalted", "7.3 exalted", "1.3 divine"]);
 });
-test("remembers prices for half an hour, and stops asking when the trade site wants a pause", async () => {
+test("remembers gem prices for three hours, and stops asking when the trade site wants a long pause", async () => {
   const a = market();
-  for (const ms of [0, 60_000, 31 * 60_000]) { a.wait(ms); await a.m.priceRows([row("Skyfall", 1, "gem", 20)], () => {}); }
+  for (const ms of [0, 60_000, 181 * 60_000]) { a.wait(ms); await a.m.priceRows([row("Skyfall", 1, "gem", 20)], () => {}); }
   assert.equal(a.asked.length, 2);
   assert.equal(a.pages.length, 12);
-  const b = market({ search: () => { throw Object.assign(new Error("wait"), { code: "rate_limited" }); } });
+  const b = market({ search: () => { throw Object.assign(new Error("wait"), { code: "rate_limited", retryMs: 600_000 }); } });
   const out = await b.m.priceRows([row("Skyfall", 1, "gem", 20), row("Leylines", 1, "gem", 20)], () => {});
   assert.deepEqual(out.map((r) => r.price.none), ["later", "later"]);
   assert.equal(b.asked.length, 1);
