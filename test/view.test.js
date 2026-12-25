@@ -136,10 +136,19 @@ test("currency shows what the stack is worth in divine from one divine up, and i
   assert.deepEqual(v(792, 3), { count: "3", many: true, asks: false, unit: "divine", amount: "8.49", each: null, also: { unit: "exalted", amount: "2,376" }, rough: false });
   const few = v(13.41, 20); // the sum on the card has to be right
   assert.deepEqual([few.unit, few.each, few.amount], ["exalted", "13.4", "268"]);
-  const paid = v(13.41, 297, { inDivine: 0.04 }); // what players pay in divine beats working it out from exalted
-  assert.deepEqual([v(13.41, 297).amount, paid.amount, paid.also.amount], ["14.2", "11.9", "3,326"]);
+  assert.equal(v(13.41, 297).amount, "14.2");
   assert.deepEqual(v(4.9, 1, { confidence: "low" }), { count: "1", many: false, asks: false, unit: "exalted", amount: "4.9", each: "4.9", also: null, rough: true });
   assert.equal(v(null, 5), null);
+});
+test("currency is shown in what it is traded for most, with the same in exalted under it", () => {
+  const v = (each, as, stack = 1, tag = "x") => { const w = resultView({ item: item("UncutSkillGem"), plan: { kind: "exchange", tag, stack }, rates: { exalted: 1, chaos: 14, divine: 350 }, price: { likely: each, low: each, high: each, as } }).worth; return [w.amount, w.unit, w.also && `${w.also.amount} ${w.also.unit}`, w.each]; };
+  assert.deepEqual(v(226.24, { unit: "chaos", each: 16.16 }), ["16.2", "chaos", "226 exalted", null]);
+  assert.deepEqual(v(226.24, { unit: "chaos", each: 16.16 }, 9), ["145", "chaos", "2,036 exalted", null], "chaos stays chaos past one divine");
+  assert.deepEqual(v(4.4, { unit: "divine", each: 0.0127 }), ["0.0127", "divine", "4.4 exalted", null]);
+  assert.deepEqual(v(3.5, { unit: "exalted", each: 3.5 }, 20), ["70", "exalted", null, "3.5"]);
+  assert.deepEqual(v(3.5, { unit: "exalted", each: 3.5 }, 200), ["700", "exalted", "2 divine", null]);
+  assert.deepEqual(v(350, { unit: "chaos", each: 26.27 }, 1, "divine"), ["26.3", "chaos", "350 exalted", null]);
+  assert.deepEqual(v(1, { unit: "divine", each: 0.0029 }, 20, "exalted"), ["0.058", "divine", null, "0.0029"], "exalted aren't priced in exalted");
 });
 test("one short note, about what matters most for the price", () => {
   assert.equal(noteView({ vague: true, missed: ["a", "b"], notes: ["c"] }), "Many matches, so yours may be worth more.");
@@ -228,10 +237,11 @@ test("a league that has ended is named, with the ones to pick from", async () =>
   assert.deepEqual(v.leagues, [{ id: "Standard", name: "Standard" }]);
 });
 test("listings show the picture of whatever currency they ask for", () => {
-  const icons = listingsView(["exalted", "chaos", "divine", "no-such-orb"].map((currency) => ({ amount: 5, currency })), 0).map((l) => l.icon);
+  const icons = listingsView(["exalted", "chaos", "divine", "regal", "no-such-orb"].map((currency) => ({ amount: 5, currency })), 0).map((l) => l.icon);
   assert.equal(icons[0], "assets/exalted.png");
-  assert.match(icons[1], /^https:\/\/web\.poecdn\.com\/.*CurrencyRerollRare\.png$/);
-  assert.equal(icons[3], null);
+  assert.equal(icons[1], "assets/chaos.png");
+  assert.match(icons[3], /^https:\/\/web\.poecdn\.com\/.*CurrencyUpgradeMagicToRare\.png$/);
+  assert.equal(icons[4], null);
 });
 test("the card has the item's own numbers and blocks in the game's order", () => {
   const i = parseItem(`Item Class: Helmets

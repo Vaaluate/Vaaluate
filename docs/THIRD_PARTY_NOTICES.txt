@@ -95,7 +95,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ----------------------------------------
 
-Divine Orb and Exalted Orb icons, the nameplates and dividers in assets/plates, and the icons in assets/kinds, are Path of Exile 2 artwork, copyright Grinding Gear Games. The nameplate for currency is drawn for Vaaluate after the game's. They are not covered by this project's licences.
+Divine Orb, Exalted Orb and Chaos Orb icons, the nameplates and dividers in assets/plates, and the icons in assets/kinds, are Path of Exile 2 artwork, copyright Grinding Gear Games. The nameplate for currency is drawn for Vaaluate after the game's. They are not covered by this project's licences.
 
 ----------------------------------------
 

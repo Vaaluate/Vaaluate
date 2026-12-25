@@ -117,31 +117,34 @@ test("a trend starts on the first day poe.ninja has a price for", async () => {
   assert.equal(await days([null, null, null, null, null, null, 0]), null);
   assert.equal(await days([]), null);
 });
-test("currency is priced from the game's own exchange, in the currency it is shown in, and poe.ninja fills the gaps", async () => {
+test("currency is priced from the game's own exchange, in the currency most were bought with, and poe.ninja fills the gaps", async () => {
   const id = { ex: "Currency/CurrencyAddModToRare", ch: "Currency/CurrencyRerollRare", div: "Currency/CurrencyModValues", gcp: "Currency/CurrencyGemQuality", perfect: "Currency/CurrencyRerollRare3", scrap: "Currency/CurrencyArmourQuality", trans: "Currency/CurrencyUpgradeToMagic" };
   const market = (a, x, b, y, league = "L") => { const [p, q] = [a, b].map((k) => `Metadata/Items/${id[k]}`); return { league, market_pair: [p, q], volume_traded: { [p]: x, [q]: y } }; };
   const markets = [market("div", 100, "ex", 30000), market("ex", 110000, "ch", 10000), market("gcp", 48000, "ch", 11000), market("ex", 60000, "gcp", 20000), market("gcp", 1, "ex", 99, "Standard"),
     market("perfect", 100, "div", 300), market("perfect", 1, "ex", 1), market("scrap", 1, "ex", 5000), market("trans", 1000, "ex", 200), market("trans", 100, "ch", 100)];
-  const page = { core: { primary: "divine", rates: { exalted: 290, chaos: 28 } }, items: [["a", "Gemcutter's Prism"], ["b", "Armourer's Scrap"]].map(([i, name]) => ({ id: i, name })), lines: [{ id: "a", primaryValue: 0.0085, volumePrimaryValue: 400 }, { id: "b", primaryValue: 0.01, volumePrimaryValue: 400 }] };
+  const page = { core: { primary: "divine", rates: { exalted: 290, chaos: 28 } }, items: [["a", "Gemcutter's Prism"], ["b", "Armourer's Scrap"]].map(([i, name]) => ({ id: i, name })), lines: [{ id: "a", primaryValue: 0.0085, volumePrimaryValue: 400 }, { id: "b", primaryValue: 0.01, volumePrimaryValue: 400, maxVolumeCurrency: "chaos", maxVolumeRate: 4 }] };
   let now = 100 * 3_600_000 + 60_000, up = true;
   const asked = [];
   const m = new Market({ league: "L", now: () => now }, async (l, type) => { if (type !== "Currency" || !up) throw new Error("no"); return page; }, async (hour) => { asked.push(hour / 3600); if (hour / 3600 === 99 && now < 100.1 * 3_600_000) throw new Error("not there yet"); return { markets }; });
   let book = await m.getBook();
   assert.deepEqual(asked, [99, 98], "the hour before stands in until the last one appears");
-  assert.equal(book.prices.get("Gemcutter's Prism").each, 3, "what was paid in exalted, not chaos turned into exalted");
+  const gcp = book.prices.get("Gemcutter's Prism"); // 48,000 bought with chaos, 20,000 with exalted
+  assert.deepEqual([gcp.as, gcp.each.toFixed(2)], [{ unit: "chaos", each: 11 / 48 }, "2.52"], "what most were bought with, though exalted fetches another price");
+  assert.deepEqual(["Divine Orb", "Chaos Orb", "Exalted Orb"].map((n) => [book.prices.get(n).each, book.prices.get(n).as.unit]), [[300, "exalted"], [11, "exalted"], [1, "chaos"]], "the rates themselves stay in exalted");
   assert.equal(book.prices.get("Perfect Chaos Orb").each, 900, "an item worth over a divine goes by what was paid in divine");
+  assert.deepEqual(book.prices.get("Armourer's Scrap").as, { unit: "chaos", each: 0.25 });
   assert.equal(book.prices.get("Armourer's Scrap").each, 2.9, "one odd trade doesn't replace poe.ninja's average");
-  assert.deepEqual(book.prices.get("Orb of Transmutation"), { each: 0.2, rough: true }, "a cheap item that a few paid a whole chaos for");
+  assert.deepEqual(book.prices.get("Orb of Transmutation"), { each: 0.2, as: { unit: "exalted", each: 0.2 }, rough: true }, "a cheap item that a few paid a whole chaos for");
   assert.deepEqual([book.rates.divine, book.rates.chaos], [300, 11]);
-  const both = (ex, div) => readHour({ markets: [...markets, market("scrap", ex * 2, "ex", ex), market("scrap", div * 100, "div", div)] }, "L").prices.get("Armourer's Scrap").inDivine;
-  assert.deepEqual([both(9000, 200), both(20000, 200)], [0.01, undefined], "the price in divine counts only where most are sold that way");
+  const both = (ex, div) => readHour({ markets: [...markets, market("scrap", ex * 2, "ex", ex), market("scrap", div * 100, "div", div)] }, "L").prices.get("Armourer's Scrap").as;
+  assert.deepEqual([both(9000, 200), both(30000, 200)], [{ unit: "divine", each: 0.01 }, { unit: "exalted", each: 0.5 }]);
   await m.getBook(); assert.equal(asked.length, 2);
   now += 6 * 60_000; await m.getBook(); await m.getBook();
   assert.deepEqual(asked, [99, 98, 99]);
   up = false; now += 40 * 60_000; book = await m.getBook();
-  assert.ok(book.prices.get("Armourer's Scrap") && book.prices.get("Gemcutter's Prism").each === 3, "what is known stays when poe.ninja is down");
+  assert.ok(book.prices.get("Armourer's Scrap") && book.prices.get("Gemcutter's Prism").as.unit === "chaos", "what is known stays when poe.ninja is down");
   const alone = await new Market({ league: "L", now: () => now }, async () => { throw new Error("no"); }, async () => ({ markets })).getBook();
-  assert.equal(alone.prices.get("Gemcutter's Prism").each, 3);
+  assert.equal(alone.prices.get("Gemcutter's Prism").as.unit, "chaos");
 });
 
 test("only this league's hour is kept, and another league asks for its own", async () => {

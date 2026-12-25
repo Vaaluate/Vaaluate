@@ -89,20 +89,21 @@ export class PriceChecker {
     if (plan.kind === "exchange") {
       const rates = await asked;
       const known = (await this.averages().catch(() => null))?.prices.get(plan.title);
-      const priced = (each, confidence) => this.result(plan, rates, { likely: each, low: each, high: each, inDivine: known?.inDivine, confidence }, [], null), average = (confidence) => priced(known.each, confidence);
+      const priced = (each, confidence) => this.result(plan, rates, { likely: each, low: each, high: each, as: known?.as, confidence }, [], null), average = (confidence) => priced(known.each, confidence);
       if (this.rates.values[plan.tag]) return priced(rates[plan.tag], "high");
       // The market's prices cost no request. The trade site is only asked about what they don't cover or what is barely traded.
       if (known && !known.rough) return average("medium");
       if (!plan.tag) return known ? average("low") : this.run(plan.search, { auto, fit });
       let found;
-      try { found = await this.client.exchange(plan.tag, ["exalted", "divine"]); } catch (e) {
+      try { found = await this.client.exchange(plan.tag, ["exalted", "chaos", "divine"]); } catch (e) {
         if (e.code !== "rate_limited" || !known) throw e;
         return average("low");
       }
       const { offers, url, total } = found;
       const listings = offers.map((o) => ({ amount: o.each, currency: o.currency, seller: o.seller, stock: o.stock }))
         .sort((a, b) => a.amount * (rates[a.currency] ?? Infinity) - b.amount * (rates[b.currency] ?? Infinity)).slice(0, 10);
-      return this.result(plan, rates, estimate(listings, rates, total), listings, url);
+      const price = estimate(listings, rates, total), unit = known?.as?.unit;
+      return this.result(plan, rates, price.likely != null && rates[unit] ? { ...price, as: { unit, each: price.likely / rates[unit] } } : price, listings, url);
     }
     const query = toQuery(fit ? strongest(plan, this.mostLines ?? Infinity) : plan);
     if (!this.client.knows(query)) this.client.hold(2);

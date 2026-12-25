@@ -13,12 +13,12 @@ const FEW = 5; // one odd deal would set the price
 export const lastHour = (now) => Math.floor(now / HOUR) * HOUR - HOUR;
 
 /**
- * Prices from one hour of one league: { rates, prices }, in exalted. A price is what was paid divided by how much was bought.
- * Most items are traded for exalted, chaos and divine at rates that don't quite agree, so an item is priced in the currency
- * it is shown in: divine if it is worth at least one, exalted if not. When hardly anyone paid with that, it goes by the currency that bought the
- * most of them, not the one with the most value: nobody can pay less than one chaos, so cheap items look dearer there.
- * `inDivine` is what one cost when paid for in divine, if that is how most were bought, because that is what a stack worth divines really fetches.
- * `rough` is when too little was paid in the currency it is shown in, or only a few were bought.
+ * Prices from one hour of one league: { rates, prices }. A price is what was paid divided by how much was bought.
+ * Most items are traded for exalted, chaos and divine at rates that don't quite agree, so an item goes by the currency that bought the
+ * most of them, and is shown in it: `as` is { unit, each } in that currency, and `each` is the same in exalted.
+ * It isn't the currency with the most value: nobody can pay less than one chaos, so cheap items look dearer there.
+ * Chaos and Divine Orbs keep their rate in exalted as `each`, because everything else is converted with it.
+ * `rough` is when too little was paid, or only a few were bought.
  */
 export function readHour({ markets }, league) {
   const sold = new Map(); // name -> { exalted: { paid, bought }, chaos, divine }
@@ -34,14 +34,11 @@ export function readHour({ markets }, league) {
   const each = (name, money) => { const s = sold.get(name)?.[money]; return s && s.paid / s.bought; };
   const divine = each("Divine Orb", "exalted"), chaos = each("Chaos Orb", "exalted");
   if (!divine || !chaos) return null; // nothing to measure the rest with
-  const rates = { exalted: 1, chaos, divine }, prices = new Map([["Exalted Orb", { each: 1, rough: false }]]);
+  const rates = { exalted: 1, chaos, divine }, prices = new Map();
   for (const [name, by] of sold) {
-    if (name === "Exalted Orb") continue;
     const ways = Object.entries(by).map(([money, { paid, bought }]) => ({ money, bought, worth: paid * rates[money], each: (paid / bought) * rates[money] })).sort((a, b) => b.bought - a.bought);
-    const shownIn = ways[0].each >= divine && name !== "Divine Orb" ? "divine" : "exalted";
-    const way = ways.find((w) => w.money === shownIn && w.worth >= divine) ?? ways[0];
-    const { divine: d } = by, soldForDivine = d && ways[0].money === "divine" && d.paid >= FEW && d.bought >= FEW; // when few are, it's a handful of players overpaying
-    prices.set(name, { each: way.each, ...(soldForDivine && { inDivine: d.paid / d.bought }), rough: way.money !== shownIn || way.worth < divine || way.bought < FEW });
+    const [way] = ways, { paid, bought } = by[way.money], rate = rates[MONEY[name]];
+    prices.set(name, { each: rate ?? way.each, as: { unit: way.money, each: paid / bought }, rough: !rate && (way.worth < divine || bought < FEW) });
   }
   return { rates, prices };
 }

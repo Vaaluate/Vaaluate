@@ -41,9 +41,9 @@ function ago(ms) {
   return hours < 1 ? `${minutes} min ago` : days < 1 ? `${hours} h ago` : `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-/** The picture of a currency by its trade site name. The two that prices are shown in come with the app. */
+/** The picture of a currency by its trade site name. The three that prices are shown in come with the app. */
 function orbPicture(tag) {
-  if (tag === "divine" || tag === "exalted") return `assets/${tag}.png`;
+  if (["exalted", "chaos", "divine"].includes(tag)) return `assets/${tag}.png`;
   orbs ??= new Map([...ITEMS].filter(([, i]) => i.tradeTag).map(([key, i]) => [i.tradeTag, key.slice(key.indexOf("|") + 1)]));
   return orbs.has(tag) ? pictureOf(orbs.get(tag)) : null;
 }
@@ -254,10 +254,10 @@ export const kindsView = (kind) => ["Exchange", "Uniques"].map((title) => ({ tit
 export function pricesView(book, rate, now, { query = "", kind = "Currency", favourites = [] } = {}) {
   const divine = rate?.exalted ?? book.rates.divine, rates = { exalted: 1, divine }; // the rate at the top of the card
   const plain = (s) => s.toLowerCase().replace(/['’]/g, ""), words = plain(query).split(/\s+/).filter(Boolean), chosen = new Set(favourites.map((f) => f.id));
-  const priced = (i) => (i.base !== undefined ? i : { ...i, ...(i.name === "Divine Orb" ? { each: divine } : book.prices.get(i.name)) });
+  const priced = (i) => (i.base !== undefined ? i : { ...i, ...book.prices.get(i.name), ...(i.name === "Divine Orb" && { each: divine }) });
   const listed = (items) => items.map(priced).filter((i) => i.each > 0 && i.name !== "Exalted Orb").sort((a, b) => b.each - a.each);
   const rows = (items) => items.map((i) => {
-    const { unit, amount } = priceView({ likely: i.each, low: i.each, high: i.each }, rates, i.name === "Divine Orb" ? "divine" : null), trend = trendView(i.base === undefined ? trendOf(book, i.name) : i.trend);
+    const { unit, amount } = inOne(i, i.each, rates, i.name === "Divine Orb" ? "divine" : null), trend = trendView(i.base === undefined ? trendOf(book, i.name) : i.trend);
     const twice = i.base !== undefined && items.some((x) => x.name === i.name && x.id !== i.id);
     return {
       id: i.id, kind: i.kind, name: i.name, base: twice ? i.base : "", picture: i.picture ?? pictureOf(i.name.replace(/ \(Level \d+\)$/, "")), unit, amount, rough: !!i.rough, favourite: chosen.has(i.id),
@@ -272,20 +272,31 @@ export function pricesView(book, rate, now, { query = "", kind = "Currency", fav
 }
 
 /**
- * What a stack is worth: { count, asks, unit, amount, each, also, rough }. `asks` is for things the game doesn't count when it copies them, such as fragments.
- * From one divine up the total is in divine, and `also` is the same in exalted.
- * Below that it is in exalted, with the price of a single one in `each`. Divine Orbs themselves are always in exalted.
+ * What a stack is worth: { count, asks, unit, amount, each, also, rough }, in the currency the item is traded for most.
+ * `asks` is for things the game doesn't count when it copies them, such as fragments.
+ * `also` is the same in exalted, or in divine if exalted is what it is traded for and it comes to at least one. Where there is none, `each` is the price of a single one.
  */
 function worthView(price, plan, rates) {
   const count = plan.stack > 1 ? plan.stack : 1, stack = { count: count.toLocaleString("en-GB"), many: count > 1, asks: !!plan.uncounted, rough: price.confidence === "low" };
-  if (plan.tag === "exalted" && rates.divine) return { ...stack, unit: "divine", amount: String(Number((count / rates.divine).toPrecision(2))), each: null, also: null }; // 14 of them being worth 14 says nothing
-  const divines = plan.tag !== "divine" && rates.divine ? count * (price.inDivine ?? price.likely / rates.divine) : 0;
-  if (divines >= 1) return { ...stack, unit: "divine", amount: divines < 10 ? precise(divines) : tidy(divines), each: null, also: { unit: "exalted", amount: tidy(divines * rates.divine) } };
-  const each = precise(price.likely); // the total goes by the price on show, so that the sum on the card is right
-  return { ...stack, unit: "exalted", amount: count > 1 ? tidy(Number(each.replaceAll(",", "")) * count) : each, each, also: null };
+  const { unit, each: one } = shownAs(price, price.likely, rates, plan.tag, count), total = price.likely * count, each = precise(one);
+  const also = unit !== "exalted" ? (plan.tag === "exalted" ? null : { unit: "exalted", amount: tidy(total) }) : rates.divine && total >= rates.divine && plan.tag !== "divine" ? { unit: "divine", amount: precise(total / rates.divine) } : null;
+  // The total goes by the price on show wherever that is on the card, so that the sum is right.
+  return { ...stack, unit, amount: count > 1 ? short(also ? one * count : Number(each.replaceAll(",", "")) * count) : each, each: also ? null : each, also };
+}
+/** A price on a single short line: in the currency the item is traded for most, or as `priceView` has it. */
+function inOne({ as }, total, rates, tag, count = 1) {
+  return as ? { unit: as.unit, amount: short(as.each * count) } : priceView({ likely: total, low: total, high: total }, rates, tag);
+}
+/** What one costs in the currency it is traded for most, or where that isn't known, divine from one up and exalted below that. */
+function shownAs({ as }, each, rates, tag, count = 1) {
+  if (as) return as;
+  const divine = rates.divine && (tag === "exalted" || (tag !== "divine" && each * count >= rates.divine));
+  return divine ? { unit: "divine", each: each / rates.divine } : { unit: "exalted", each };
 }
 /** Three digits, or more for a large number, so that multiplying it by a stack stays right. */
 const precise = (n) => (n >= 1000 ? Math.round(n) : n >= 100 ? Math.round(n * 10) / 10 : Number(n.toPrecision(3))).toLocaleString("en-GB", { maximumFractionDigits: 9 });
+/** Three digits below ten, where a rounded one would be far off, and otherwise as `tidy` has it. */
+const short = (n) => (n < 10 ? precise(n) : tidy(n));
 
 const NO_PRICE = { quest: "Can't be traded", random: "Random", later: "Try again soon", unknown: "No price", unlisted: "None for sale" };
 
@@ -296,7 +307,7 @@ export function rewardTags(rows, rates) {
     const at = { x: r.x, y: (r.y + r.bottom) / 2 };
     if (!r.price) return { ...at, note: "Checking" };
     if (r.price.none) return { ...at, note: NO_PRICE[r.price.none] };
-    const { unit, amount } = priceView({ likely: r.price.total, low: r.price.total, high: r.price.total }, rates);
+    const { unit, amount } = inOne(r.price, r.price.total, rates, null, r.count ?? 1);
     return { ...at, unit, amount, about: r.price.rough, each: r.count === null, best: r.price.total === best };
   });
 }

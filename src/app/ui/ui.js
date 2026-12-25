@@ -4,7 +4,7 @@ export { drawList };
 
 const $ = (id) => document.getElementById(id);
 const card = $("card");
-const ORBS = { divine: "Divine Orb", exalted: "Exalted Orb" };
+const ORBS = { divine: "Divine Orb", exalted: "Exalted Orb", chaos: "Chaos Orb" };
 let view = null, listingsOpen = false, top = null, changed = false; // `changed` while the player has changed something that hasn't been searched yet
 
 let waitUntil = 0, ticking = 0; // while the trade site wants no more searches

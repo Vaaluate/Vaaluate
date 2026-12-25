@@ -46,7 +46,7 @@ export class Market {
     const prices = new Map(this.averages.prices), rates = {};
     // An item that hardly anyone traded in that hour keeps poe.ninja's average, which covers more trades.
     for (const [name, p] of paid?.prices ?? []) if (!p.rough || !prices.has(name)) prices.set(name, p);
-    prices.set("Exalted Orb", { each: 1, rough: false });
+    prices.set("Exalted Orb", { ...prices.get("Exalted Orb"), each: 1, rough: false });
     // Sellers can ask for any currency, such as one Regal Orb for a cheap unique.
     for (const [key, { tradeTag }] of ITEMS) { const p = tradeTag && prices.get(key.slice(key.indexOf("|") + 1)); if (p) rates[tradeTag] = p.each; }
     this.book = { league, at: paid ? this.hour.start + 3_600_000 : this.averages.at, prices, trends: this.averages.trends ?? new Map(), kinds: new Map(this.averages.kinds), rates: { ...rates, ...this.averages.rates, ...paid?.rates }, more: this.book?.league === league && averages === old ? this.book.more : undefined };
@@ -78,7 +78,7 @@ export class Market {
     for (const page of pages) {
       if (page.core?.primary === "divine") readTrends(page, trends);
       const names = new Map(page.items.map((i) => [i.id, i.name]));
-      for (const l of page.lines) if (l.primaryValue > 0 && names.has(l.id)) prices.set(names.get(l.id), { each: l.primaryValue * ex, rough: !(l.volumePrimaryValue >= THIN * worth.divine) });
+      for (const l of page.lines) if (l.primaryValue > 0 && names.has(l.id)) prices.set(names.get(l.id), { each: l.primaryValue * ex, as: mostTraded(l), rough: !(l.volumePrimaryValue >= THIN * worth.divine) });
     }
     const kinds = new Map(TYPES.flatMap((type, i) => (replies[i].status === "fulfilled" ? [[type, itemsOf(replies[i].value, type)]] : [])));
     return { at: this.client.now(), prices, trends, kinds, rates: { exalted: 1, divine: ex / worth.divine, ...(worth.chaos && { chaos: ex / worth.chaos }) } };
@@ -107,7 +107,7 @@ export class Market {
     if (!page?.core?.rates) return false;
     const items = itemsOf(page, type);
     if (page.core.primary === "divine" && !UNIQUE_TYPES.includes(type)) readTrends(page, book.trends);
-    for (const { name, base, each } of items) if (base === undefined && each && !book.prices.has(name)) book.prices.set(name, { each, rough: true });
+    for (const { name, base, each, as } of items) if (base === undefined && each && !book.prices.has(name)) book.prices.set(name, { each, as, rough: true });
     book.kinds.set(type, items);
     return true;
   }
@@ -157,7 +157,7 @@ export class Market {
       const { listings, total } = await this.client.search(gemQuery(r));
       found = estimate(listings, book.rates, total);
     } else {
-      const { offers, total } = await this.client.exchange(ITEMS.get(`ITEM|${r.name}`).tradeTag, ["exalted", "divine"]);
+      const { offers, total } = await this.client.exchange(ITEMS.get(`ITEM|${r.name}`).tradeTag, ["exalted", "chaos", "divine"]);
       found = estimate(offers.map((o) => ({ amount: o.each, currency: o.currency, seller: o.seller })), book.rates, total);
     }
     const price = found.likely == null ? { none: "unlisted" } : { each: found.likely, rough: r.kind === "gem" || found.confidence !== "high" };
@@ -180,8 +180,10 @@ function itemsOf(page, kind) {
     id: `${l.name}|${l.baseType}`, name: l.name, base: l.baseType, kind, each: l.primaryValue * ex, picture: l.icon, trend: trendFrom(l.sparkLine), rough: l.listingCount < 5,
   }));
   const lines = new Map(page.lines.map((l) => [l.id, l]));
-  return page.items.map((i) => ({ id: i.name, name: i.name, kind, each: (lines.get(i.id)?.primaryValue ?? 0) * ex }));
+  return page.items.map((i) => ({ id: i.name, name: i.name, kind, each: (lines.get(i.id)?.primaryValue ?? 0) * ex, as: mostTraded(lines.get(i.id)) }));
 }
+/** The currency poe.ninja saw an item traded for most, as { unit, each }. It says how many of the item one of that currency buys. */
+const mostTraded = (l) => (["exalted", "chaos", "divine"].includes(l?.maxVolumeCurrency) && l.maxVolumeRate > 0 ? { unit: l.maxVolumeCurrency, each: 1 / l.maxVolumeRate } : undefined);
 const trendFrom = (sparkline) => { const points = readDays(Array.isArray(sparkline?.data) ? sparkline.data : []); return points.length > 1 ? { points } : null; };
 
 /** What the book knows of a trend so far. */
