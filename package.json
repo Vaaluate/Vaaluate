@@ -1,6 +1,6 @@
 {
   "name": "vaaluate",
-  "description": "A price-check overlay for Path of Exile 2",
+  "description": "Open source lightweight price checker for Path of Exile 2",
   "version": "0.4.24",
   "license": "MIT",
   "private": true,

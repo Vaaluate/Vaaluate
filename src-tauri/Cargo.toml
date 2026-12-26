@@ -9,7 +9,7 @@ version = "0.4.24"
 [package]
 name = "vaaluate"
 version.workspace = true
-description = "A price-check overlay for Path of Exile 2"
+description = "Open source lightweight price checker for Path of Exile 2"
 edition = "2021"
 license = "MIT"
 default-run = "vaaluate"
