@@ -4,7 +4,7 @@
 
 <p align="center"><b>Open source lightweight price checker for Path of Exile 2</b></p>
 
-<p align="center"><img src="docs/pictures/price-check.png" width="420" alt="A price check of a pair of gloves: the item's lines with the searched ones highlighted, its top rolls marked, and a price of 10 divine underneath"></p>
+<p align="center"><img src="docs/pictures/price-check.png" width="420" alt="A price check of a pair of boots: the item's lines with the searched ones highlighted, its top rolls marked, and a price of 6 divine underneath"></p>
 
 Hover over an item and press your keybind. Vaaluate looks it up on the trade site and shows you a price in game. [Here's how it all works](docs/HOW_IT_WORKS.md).
 
