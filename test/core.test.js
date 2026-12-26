@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { parseItem, isItemText } from "../src/core/parse.js";
-import { modeFor, modesFor, planSearch, toQuery, ease, loosen } from "../src/core/plan.js";
+import { modeFor, planSearch, toQuery, ease, loosen } from "../src/core/plan.js";
 import { RateLimiter } from "../src/core/limiter.js";
 import { TradeClient } from "../src/core/trade.js";
 import { PriceChecker } from "../src/core/check.js";
@@ -233,9 +233,8 @@ test("an enchant counts only once the item can't be changed, on top of the four"
 test("exceptional bases search by quality and sockets", () => {
   const text = sample("NormalItem").replace(/(Rarity: Normal\n)(?:Superior )?/, "$1Exceptional ");
   const item = { ...parseItem(text), quality: 25, sockets: 3 };
-  assert.equal(item.exceptional, true);
   assert.deepEqual(on(planSearch(item)).filter((l) => !/Item level/.test(l)).sort(), ["Augment sockets", "Quality"]);
-  assert.deepEqual(on(planSearch({ ...item, exceptional: false, quality: 20, sockets: 1 })), ["Item level"], "anyone can bring a base to that");
+  assert.deepEqual(on(planSearch({ ...item, quality: 20, sockets: 1 })), ["Item level"], "anyone can bring a base to that");
   let plan = planSearch({ ...item, quality: 23 });
   for (let next; (next = loosen(plan)); plan = next) assert.ok(next.filters.some((f) => f.on && f.id === "quality" && f.min > 20));
 });
@@ -291,17 +290,8 @@ test("each kind of item opens on the search that suits it", () => {
   assert.equal(mode("CharmQuality"), "exact");
   assert.equal(mode("ArmourGloves", (t) => `${t}\n--------\nMirrored`), "exact");
   assert.equal(mode("Map8Mod"), "quick");
-  assert.equal(mode("HighDamageRareItem"), "base");
+  assert.equal(mode("HighDamageRareItem"), "quick");
   assert.equal(mode("HighDamageRareItem", (t) => `${t}\n--------\nCorrupted`), "quick");
-  assert.ok(!modesFor(parseItem(sample("ArmourGloves"))).includes("base"));
-});
-
-test("a crafting base is searched by what can't be crafted, with every line still on the card", () => {
-  const item = parseItem(sample("HighDamageRareItem")), base = planSearch(item, { mode: "base" }), quick = planSearch(item);
-  assert.equal(base.type, "Siege Crossbow");
-  assert.deepEqual(base.filters.filter((f) => f.on).map((f) => f.label).sort(), ["25% increased Attack Speed", "Item level", "Quality"].sort());
-  assert.deepEqual(base.filters.find((f) => /Attack Speed$/.test(f.label) && f.on).stat.every((s) => s.startsWith("fractured.")), true);
-  assert.equal(base.filters.length, quick.filters.length);
 });
 
 test("a unique on Exact asks once for less when nobody sells one like it", () => {

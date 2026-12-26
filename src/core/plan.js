@@ -58,23 +58,17 @@ export const marketName = (item) => (item.group === "uncut" ? `${item.base} (Lev
 /** The kinds of search that make sense for an item. With only one, there is nothing to choose. */
 export function modesFor(item) {
   if (!item.identified || item.rarity === "Normal" || ["currency", "gem", "uncut"].includes(item.group)) return ["quick"];
-  return ["quick", "exact", "broad", ...(isCraftingBase(item) ? ["base"] : [])];
+  return ["quick", "exact", "broad"];
 }
 
-/** Worth something to a crafter for what can't be added later: a fractured mod, or more quality or sockets than usual. */
-function isCraftingBase(item) {
-  if (item.rarity === "Unique" || item.corrupted || item.mirrored || !["armour", "weapon", "caster", "jewellery", "jewel"].includes(item.group) || !ITEMS.has(`ITEM|${item.base}`)) return false;
-  return item.exceptional || item.quality > 20 || moreSockets(item) || item.mods.some(isFractured);
-}
-const isFractured = (m) => m.marks.includes("fractured");
+/** More than the kind of item usually has. */
 const moreSockets = (item) => item.sockets > (TWO_SOCKETS.test(item.itemClass) ? 2 : 1);
 
 /** The search an item opens on, the same as in PoE Overlay 2. */
 export function modeFor(item) {
-  const modes = modesFor(item);
-  if (!modes.includes("exact")) return "quick";
+  if (!modesFor(item).includes("exact")) return "quick";
   if (item.rarity === "Unique" || item.mirrored || /(Relics|Flasks|Charms|Coins)$/.test(item.itemClass ?? "")) return "exact";
-  return modes.includes("base") ? "base" : "quick";
+  return "quick";
 }
 
 /** The uniques an unidentified one could turn out to be. */
@@ -112,9 +106,8 @@ function build(item, o) {
   plan.mode = o.mode;
   if (o.mode === "broad") plan.margin = Math.round(o.tolerance * 100);
   if (plan.kind === "search" && item.identified && !["gem", "uncut"].includes(item.group)) socketed(plan, item, o);
-  if (plan.kind === "search" && item.identified && o.mode !== "base") plan.own = !plan.name && ["Magic", "Rare"].includes(item.rarity) && ["armour", "weapon", "caster", "jewellery", "jewel"].includes(item.group); // gear with rolled mods
+  if (plan.kind === "search" && item.identified) plan.own = !plan.name && ["Magic", "Rare"].includes(item.rarity) && ["armour", "weapon", "caster", "jewellery", "jewel"].includes(item.group); // gear with rolled mods
   if (o.mode === "exact") exactly(plan, item);
-  if (o.mode === "base") craftingBase(plan, item);
   if (plan.kind === "search" && !plan.name && item.category && !["waystone", "tablet", "gem", "uncut"].includes(item.group)) plan.base = { name: item.base, category: item.category };
   return plan;
 }
@@ -126,17 +119,6 @@ export function onlyBase(plan, on) { return plan.base ? { ...plan, type: on ? pl
 function exactly(plan, item) {
   if (!plan.name) plan.type = item.base;
   for (const f of plan.filters) if (f.block && f.block !== "enchant" && f.block !== "rune" && !f.fixed) f.on = f.block !== "totals" && f.counted !== "number";
-}
-
-/** What a crafter pays for: the base, its item level, and what can't be crafted. */
-function craftingBase(plan, item) {
-  Object.assign(plan, { type: item.base, category: null });
-  const fixed = new Map(item.mods.filter((m) => isFractured(m) && m.ids.fractured).map((m) => [idOf(m), m]));
-  for (const f of plan.filters) {
-    const m = fixed.get(f.id);
-    if (m) { const { min, max } = statFilter({ ...m, heads: [] }, 0, {}); Object.assign(f, { min, max, stat: m.ids.fractured }); }
-    f.on = !!m || f.id === "ilvl" || f.id === "quality" || (f.id === "sockets" && moreSockets(item));
-  }
 }
 
 function quickSearch(item, o) {
@@ -211,7 +193,7 @@ function quickSearch(item, o) {
     const lines = merged(item), ranks = item.group === "tablet" ? rank(item, lines) : null;
     for (const m of lines) {
       const r = ranks?.get(m), f = statFilter(m, o.tolerance, { on: r?.score >= PICK, priority: r ? r.score + (r.own ? 0.5 : 0) : 20 });
-      add(plan, f && r ? { ...f, rank: { score: r.score, says: r.says } } : f);
+      add(plan, f && r ? { ...f, rank: r.score } : f);
     }
     // A tablet with nothing on it that buyers look for is worth what any other of its kind is, so then no mod is searched for.
     return trim(plan, o.maxFilters);
@@ -232,7 +214,7 @@ function quickSearch(item, o) {
   const p = item.props, lines = merged(item), ranks = rank(item, lines);
   // Without a list for this kind of item, the tier alone decides.
   const score = (m) => (ranks ? ranks.get(m)?.score ?? 0 : m.tier ? Math.max(0, 50 - m.tier) : 40);
-  const ranked = (f, m) => { const r = ranks?.get(m); if (f && r) f.rank = { score: r.score, says: r.says }; return f; };
+  const ranked = (f, m) => { const r = ranks?.get(m); if (f && r) f.rank = r.score; return f; };
   const best = (id) => Math.max(0, ...lines.filter((m) => ranks?.get(m)?.part && FEEDS[id].test(m.ref)).map(score)); // of the mods inside one of the item's own numbers
 
   if (item.group === "weapon" && p.dps) {
@@ -385,7 +367,7 @@ function enchants(plan, item, o, lines = merged(item), ranks = null) {
   const at = plan.filters.findLastIndex((f) => f.on) + 1;
   const extra = lines.filter((m) => m.type === "enchant" && m.value !== null).map((m) => {
     const r = ranks?.get(m), f = statFilter(m, o.tolerance, { on: r ? r.score >= PICK : !MINOR.test(m.ref), priority: 0 });
-    return f && r ? { ...f, rank: { score: r.score, says: r.says } } : f;
+    return f && r ? { ...f, rank: r.score } : f;
   }).filter(Boolean);
   const seen = new Set(extra.map((f) => f.id));
   const kept = plan.filters.filter((f) => !seen.has(f.id));
@@ -402,7 +384,7 @@ function ilvl(plan, item, relevant) {
 /** A narrower search, for when so many items match that the cheapest ones say little about this one: up to two more of its good lines, or null. */
 export function tighten(plan) {
   const next = structuredClone(plan);
-  const more = next.filters.filter((f) => !f.on && f.stat && !f.counted && f.block === "mods" && f.rank?.score >= PICK).slice(0, 2);
+  const more = next.filters.filter((f) => !f.on && f.stat && !f.counted && f.block === "mods" && f.rank >= PICK).slice(0, 2);
   for (const f of more) f.on = true;
   return more.length ? next : null;
 }

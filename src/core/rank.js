@@ -98,7 +98,6 @@ const ENCHANTS_ON = { Boots: [[/Slowing Potency/, "C"]], Gloves: [[LEVELS, "S"]]
 
 // These bases are made for one kind of player, whatever else rolled on them.
 const MADE_FOR = [[/^(Iron|Kinetic|Emerald) Ring$/, "attacker"], [/^(Pearl|Lazuli|Mnemonic) Ring$/, "caster"], [/^Forking Belt$/, "attacker"], [/^Invoking Belt$/, "caster"]];
-const FOR = { attacker: "attackers", caster: "spell casters", minion: "minion builds" };
 
 // Both kinds of mod that go into an armour piece's own number, and what goes into a weapon's damage.
 const DEFENCE = [/^# to (Armour|Evasion Rating|maximum Energy Shield)$/, /^#% increased (Armour|Evasion|Energy Shield)( Rating)?((,| and) .*(Energy Shield|Evasion( Rating)?))?$/];
@@ -111,13 +110,12 @@ const LICH = /^of (Amanamu|Kurgal|Ulaman)$|^(Amanamu|Kurgal|Ulaman)'s$|^Lightles
 /** The damage that a weapon sells for: "pdps", "edps", or "dps" when it is a mix. */
 export const leadDps = (p) => (p.pdps >= p.dps * 0.7 ? "pdps" : p.edps >= p.dps * 0.7 ? "edps" : "dps");
 
-const PHYSICAL = "This weapon sells for its physical damage.";
 const isRolled = (m) => !["rune", "skill", "implicit", "enchant"].includes(m.type);
 const high = (m) => m.tier !== null && m.tier <= 2;
 
 /**
- * Grades an item's mods, given with the lines for the same stat added together. Returns a Map from each mod to { score, says },
- * where `says` is why in plain words, `own` marks a tablet's own mechanic, and `twin` is the base's own line for the same thing if that is worth searching for too.
+ * Grades an item's mods, given with the lines for the same stat added together. Returns a Map from each mod to { score },
+ * where `own` marks a tablet's own mechanic, and `twin` is the base's own line for the same thing if that is worth searching for too.
  * Null for an item that has no list, such as a flask.
  */
 export function rank(item, mods) {
@@ -136,18 +134,18 @@ export function rank(item, mods) {
   const side = MADE_FOR.find(([re]) => re.test(item.base))?.[1] ?? mostWanted(rolled.map((m) => { const [, grade, who] = list.find(([re]) => re.test(m.ref)) ?? []; return [who, grade && points(m, grade)]; }));
   const find = (m) => {
     const found = list.filter(([re]) => re.test(m.ref)), mine = found.find(([, , who]) => !who || !side || who === side);
-    return mine ? { grade: mine[1] } : found.length ? { grade: "N", why: `It's for ${FOR[found[0][2]]}, and the rest of the item isn't.` } : { grade: "C" };
+    return mine ? { grade: mine[1] } : { grade: found.length ? "N" : "C" };
   };
 
   const graded = new Map(rolled.map((m) => [m, find(m)]));
-  const raise = (re, why, ok = high) => { for (const [m, g] of graded) if (re.test(m.ref) && ok(m) && g.grade !== "N") Object.assign(g, { grade: UP[g.grade], why: UP[g.grade] === g.grade ? g.why : why }); };
+  const raise = (re, ok = high) => { for (const [m, g] of graded) if (re.test(m.ref) && ok(m) && g.grade !== "N") g.grade = UP[g.grade]; };
 
   if (armour) {
     const both = DEFENCE.every((re) => has(re));
-    for (const [m, g] of graded) if (DEFENCE.some((re) => re.test(m.ref))) Object.assign(g, high(m) ? { grade: both ? "S" : "A", why: both ? "Worth more because its flat and increased defences are both high." : "" } : { grade: "C" }, { part: true });
+    for (const [m, g] of graded) if (DEFENCE.some((re) => re.test(m.ref))) Object.assign(g, high(m) ? { grade: both ? "S" : "A" } : { grade: "C" }, { part: true });
   }
-  if (lead) for (const [m, g] of graded) if (DAMAGE.test(m.ref)) Object.assign(g, lead === "pdps" && ELEMENTAL.test(m.ref) ? { grade: "C", why: PHYSICAL } : lead === "edps" && /Physical Damage$/.test(m.ref) ? { grade: "C", why: "This weapon sells for its elemental damage." } : { grade: "S" }, { part: true });
-  if (weapon) for (const [m, g] of graded) if (/Elemental Damage with Attacks$/.test(m.ref)) Object.assign(g, lead === "pdps" ? { grade: "C", why: PHYSICAL } : { grade: "A" });
+  if (lead) for (const [m, g] of graded) if (DAMAGE.test(m.ref)) Object.assign(g, { grade: (lead === "pdps" && ELEMENTAL.test(m.ref)) || (lead === "edps" && /Physical Damage$/.test(m.ref)) ? "C" : "S", part: true });
+  if (weapon) for (const [m, g] of graded) if (/Elemental Damage with Attacks$/.test(m.ref)) g.grade = lead === "pdps" ? "C" : "A";
 
   for (const [m, g] of graded) {
     if (LEVELS.test(m.ref) && g.grade === "S" && !/all Skills$/.test(m.ref)) {
@@ -157,37 +155,36 @@ export function rank(item, mods) {
     if (item.itemClass === "Belts" && m.tier === 1 && (LIFE.test(m.ref) || RESIST.test(m.ref))) g.grade = "S";
   }
   const chance = /Critical Hit Chance/, bonus = /Critical (Spell )?Damage Bonus/;
-  if ((weapon || item.group === "caster") && has(chance) && has(bonus)) raise(/^#% (increased|to) Critical/, "Worth more with a high critical hit chance and damage bonus together.");
+  if ((weapon || item.group === "caster") && has(chance) && has(bonus)) raise(/^#% (increased|to) Critical/);
   for (const kind of ["Fire", "Cold", "Lightning", "Chaos", "Physical"]) {
     const extra = new RegExp(`as Extra ${kind} Damage$`), levels = new RegExp(`Level of all ${kind} Spell`);
-    if (has(extra) && has(levels)) raise(extra, `Worth more with ${kind.toLowerCase()} skill levels on the same item.`);
+    if (has(extra) && has(levels)) raise(extra);
   }
   if (jewel) {
     const recipe = RECIPES.find((r) => r.base.test(item.base) && has(r.lead, (m) => m.value >= r.from) && has(r.rest, () => true));
-    const together = "Worth more with the other mods that suit the same build.";
     if (recipe) for (const [m, g] of graded) {
-      if (recipe.lead.test(m.ref)) Object.assign(g, { grade: "S", why: together });
-      else if (recipe.rest.test(m.ref)) Object.assign(g, { grade: g.grade === "N" ? "A" : UP[g.grade], why: together });
+      if (recipe.lead.test(m.ref)) g.grade = "S";
+      else if (recipe.rest.test(m.ref)) g.grade = g.grade === "N" ? "A" : UP[g.grade];
     }
     const good = [...graded.values()].filter((g) => g.grade === "A");
-    if (good.length > 1) for (const g of good) Object.assign(g, { grade: "S", why: together });
+    if (good.length > 1) for (const g of good) g.grade = "S";
   }
 
-  const kind = KIND[item.itemClass] ?? item.itemClass.toLowerCase(), out = new Map();
+  const out = new Map();
   for (const [m, g] of graded) {
     // A base that gives the same thing makes a high roll of it rare. A tiny one, such as an Iron Ring's damage, says nothing.
     const twin = high(m) && !one(m) && g.grade !== "N" ? mods.find((x) => x.type === "implicit" && x.ref === m.ref && x.value >= m.value / 5) : null;
-    if (twin) Object.assign(g, { grade: UP[g.grade], why: "Worth more because the base gives it too." });
+    if (twin) g.grade = UP[g.grade];
     const score = points(m, g.grade);
-    out.set(m, { score, says: `${SAYS[g.grade]} ${kind}${g.grade === "N" ? "" : rollSays(m, one(m))}.${g.why ? ` ${g.why}` : ""}${g.part && score >= PICK ? ` ${weapon ? "It's searched as part of the damage per second." : "It's searched as part of the item's own numbers."}` : ""}`, part: !!g.part, own: tablet && OWN.test(m.ref), ...(twin && score >= PICK && { twin }) });
+    out.set(m, { score, part: !!g.part, own: tablet && OWN.test(m.ref), ...(twin && score >= PICK && { twin }) });
   }
   // What corruption added can't be replaced, so it is part of the price. Anything else that is an enchant can be.
   if (item.corrupted || item.mirrored) for (const m of mods) {
     if (m.type !== "enchant" || !m.marks.includes("corrupted")) continue;
     const local = (armour && DEFENCE.some((re) => re.test(m.ref))) || (weapon && DAMAGE.test(m.ref));
     const mine = [...(ENCHANTS_ON[list === SHIELD ? "Shields" : item.itemClass] ?? []), ...ENCHANTS].find(([re]) => re.test(m.ref));
-    const { grade, why } = local ? { grade: "C", why: "It's already counted in the item's own numbers." } : mine ? { grade: mine[1] } : find(m);
-    out.set(m, { score: GRADES[grade], says: `${SAYS[grade]} ${kind}.${why ? ` ${why}` : ""}`, part: local });
+    const grade = local ? "C" : mine ? mine[1] : find(m).grade;
+    out.set(m, { score: GRADES[grade], part: local });
   }
   return out;
 }
@@ -198,8 +195,3 @@ function mostWanted(pairs) {
   for (const [who, n] of pairs) if (who) sum[who] = (sum[who] ?? 0) + n;
   return Object.entries(sum).sort((a, b) => b[1] - a[1])[0]?.[0];
 }
-
-const KIND = { Tablet: "tablets", Foci: "foci", "One Hand Maces": "maces", "Two Hand Maces": "maces", "One Hand Swords": "swords", "Two Hand Swords": "swords", "One Hand Axes": "axes", "Two Hand Axes": "axes" };
-const SAYS = { S: "One of the most wanted mods on", A: "A mod many buyers want on", B: "Nice to have on", C: "Few buyers look for this on", N: "Buyers hardly ever pay for this on" };
-const ROLLS = { 1: ", with a top tier roll", 2: ", with a high tier roll", 3: ", with a good tier roll", 4: ", with a middling roll", 5: ", with a low roll" };
-const rollSays = (m, one) => (one || m.tier === null ? "" : ROLLS[m.tier] ?? ", but this roll is too low to count");

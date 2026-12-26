@@ -9,7 +9,7 @@ const P = mod("Prefix"), S = mod("Suffix");
 const item = (cls, base, mods, { props = "", implicit = "", end = "" } = {}) => parseItem(`Item Class: ${cls}\nRarity: Rare\nTest Piece\n${base}\n--------\n${props ? `${props}\n--------\n` : ""}Item Level: 82\n--------\n${implicit ? `{ Implicit Modifier }\n${implicit} (implicit)\n--------\n` : ""}${mods.join("\n")}\n${end}`);
 const plan = (...a) => planSearch(item(...a));
 const on = (p) => p.filters.filter((f) => f.on).map((f) => f.label);
-const scores = (p) => Object.fromEntries(p.filters.filter((f) => f.rank).map((f) => [f.label, f.rank.score]));
+const scores = (p) => Object.fromEntries(p.filters.filter((f) => f.rank !== undefined).map((f) => [f.label, f.rank]));
 
 test("the same mod is worth more on one kind of item than on another", () => {
   const rarity = S(1, "18(17-20)% increased Rarity of Items found"), label = "18% increased Rarity of Items found";
@@ -52,12 +52,6 @@ test("what corruption added is searched when buyers want it", () => {
   const boots = (text) => plan("Boots", "Velour Shoes", [P(1, "35% increased Movement Speed"), `{ Corruption Enhancement }\n${text}`], { end: "--------\nCorrupted" });
   assert.ok(on(boots("+3(2-3)% to Maximum Lightning Resistance")).includes("+3% to Maximum Lightning Resistance"));
   assert.ok(!on(boots("25(20-30)% increased Stun Threshold")).some((l) => /Stun/.test(l)));
-});
-test("the card has each mod's score and why, and other lines have none", () => {
-  const i = item("Gloves", "Stocky Mitts", [S(1, "15(14-16)% increased Attack Speed")], { props: "Armour: 70" }), lines = linesView(planSearch(i), i);
-  const speed = lines.find((l) => /Attack Speed/.test(l.text));
-  assert.deepEqual([speed.score, speed.says], [100, "One of the most wanted mods on gloves, with a top tier roll."]);
-  assert.ok(lines.filter((l) => l !== speed).every((l) => l.score === undefined));
 });
 test("an item with nothing buyers want is searched by its best line, never by a total", () => {
   const p = plan("Rings", "Prismatic Ring", [S(7, "+15(11-15)% to Cold Resistance"), S(3, "5% increased Light Radius")], { implicit: "+8(7-10)% to all Elemental Resistances" });
@@ -146,7 +140,7 @@ const SHARED = {
 };
 const tablet = (kind, prefixes, suffixes = []) => plan("Tablet", `${kind} Tablet`, [...prefixes.map((t) => P(1, t)), ...suffixes.map((t) => S(1, t))]);
 test("every mod a tablet can have gets its score, and the tier it says it is changes nothing", () => {
-  const score = (kind, text) => tablet(kind, [], [text]).filters.map((f) => f.rank?.score);
+  const score = (kind, text) => tablet(kind, [], [text]).filters.map((f) => f.rank);
   for (const [kind, mods] of Object.entries(OWN_MODS)) for (const [text, n] of mods) assert.deepEqual(score(kind, text), [n], text);
   for (const [n, mods] of Object.entries(SHARED)) for (const text of mods) assert.deepEqual(score("Irradiated", text), [+n], text);
 });

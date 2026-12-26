@@ -181,10 +181,10 @@ test("reduced lines are edited as they read, and searched the way the trade site
 });
 test("the kinds of search", () => {
   const gear = item("NewExplicitTypeDefinitions");
-  assert.deepEqual(modesView(gear, planSearch(gear)).map((m) => m.label), ["Quick Price", "Exact", "Broad", "Craft Base"]);
+  assert.deepEqual(modesView(gear, planSearch(gear)).map((m) => m.label), ["Quick Price", "Exact", "Broad"]);
   assert.deepEqual(modesView(item("MagicItem"), planSearch(item("MagicItem"))).map((m) => m.label), ["Quick Price", "Exact", "Broad"]);
   const less = (tolerance) => modesView(gear, planSearch(gear, { tolerance })).map((m) => m.less ?? "");
-  assert.deepEqual([less(0.1), less(0.05)], [["", "", "-10%", ""], ["", "", "-5%", ""]], "Broad says how far it goes, as set in Settings");
+  assert.deepEqual([less(0.1), less(0.05)], [["", "", "-10%"], ["", "", "-5%"]], "Broad says how far it goes, as set in Settings");
   assert.deepEqual(modesView(item("UncutSkillGem"), planSearch(item("UncutSkillGem"))), []);
   const ticked = (mode, i = gear) => planSearch(i, { mode }).filters.filter((f) => f.on);
   const exact = planSearch(gear, { mode: "exact" });

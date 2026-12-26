@@ -15,11 +15,11 @@ If you searched for every mod on a rare, you'd usually find nothing, because har
 - The damage per second on a weapon, or the armour, evasion or energy shield on armour if there's a high roll behind it.
 - The mods people want most on that kind of item, like movement speed on boots or skill levels on a wand.
 
-Every mod gets a score out of 100, which is the number on the right of the card. Most of it is how wanted the mod is on that kind of item, and a better tier adds a bit more. Anything from 45 can be picked. Some mods are worth more together, like a high flat armour roll with a high increased armour roll. On rings and amulets it works out who the item is for first, so attack damage counts for nothing on a caster's ring.
+To pick them, it gives every mod a score. Most of it is how wanted the mod is on that kind of item, and a better tier adds a bit more. Some mods are worth more together, like a high flat armour roll with a high increased armour roll. On rings and amulets it works out who the item is for first, so attack damage counts for nothing on a caster's ring.
 
 On a tablet, the mods for its own league mechanic come first, like Hiveblood on a Breach tablet. After those come the ones any tablet can have, like item rarity and monster effectiveness. If it has none that people look for, it's priced as an ordinary tablet of that kind.
 
-The scores are our own opinion of what sells, not something measured from prices. Point at one to see what it means. Things like light radius and stun get 0.
+The scores are our own opinion of what sells, not something measured from prices. Things like light radius and stun never get picked.
 
 It starts from your own rolls. If fewer than three items match, it asks for a bit less, and the card tells you. If more than 500 match, it adds another good mod or two, because the cheapest of 500 doesn't say much about yours.
 

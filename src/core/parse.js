@@ -32,7 +32,7 @@ export function parseItem(text) {
   const item = {
     itemClass: null, rarity: null, name: null, base: null, group: "other", category: null, tradeTag: null,
     itemLevel: null, quality: 0, props: {}, sockets: 0, stack: null, gemLevel: null, tier: null,
-    corrupted: false, mirrored: false, sanctified: false, fractured: false, exceptional: false, identified: true,
+    corrupted: false, mirrored: false, sanctified: false, fractured: false, identified: true,
     facts: [], mods: [], unknown: [], text,
   };
   const names = [];
@@ -68,7 +68,6 @@ export function parseItem(text) {
 
 function resolveName(item, names) {
   const clean = (n) => n?.replace(/^(Superior|Exceptional) /, "");
-  item.exceptional = names.some((n) => n.startsWith("Exceptional "));
   if (item.rarity === "Gem") {
     item.group = "gem"; item.name = item.base = clean(names[0]);
   } else if (names.length > 1) {

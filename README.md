@@ -22,7 +22,7 @@ Needs 64-bit Windows 10 or 11, and the game in English, in windowed or borderles
 
 ## Features
 
-- **Price Check:** a price for any item, with the ten cheapest listings and a score for each mod.
+- **Price Check:** a price for any item, with the ten cheapest listings and a click to change what it searches for.
 - **Currency Panel:** what everything's worth on the Currency Exchange, with 7-day trends and favourites.
 - **Expedition Price Checker:** what each Runeshape reward is worth, right beside it.
 - **Waystone Checker:** warns you about the mods that are dangerous for your build.
