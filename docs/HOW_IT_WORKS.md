@@ -25,7 +25,7 @@ You can change any of it yourself on the card.
 
 ## How it gets to a price
 
-It looks at the ten cheapest listings and turns them all into one currency. Each seller only counts once, even if they've listed five of the same thing.
+It looks at the ten cheapest listings you can buy straight away and turns them all into one currency. Each seller only counts once, even if they've listed five of the same thing.
 
 If one or two are far cheaper than the rest, it skips them, because they're usually bait or a mistake. Then it takes the middle price of the five cheapest that are left.
 
@@ -39,11 +39,15 @@ Currency is different, because GGG publishes what players really paid on the Cur
 
 If hardly anyone traded something in that hour, it uses poe.ninja's average instead. The 7-day graphs are from poe.ninja too. It only asks the trade site if neither of them knows.
 
+Prices show in whatever most people paid with, so something that's mostly bought with chaos shows in chaos. Anything worth a divine or more shows in divine, and anything too cheap for that shows in exalted.
+
+The game doesn't always say how many you have when it copies a stack, like with some fragments. When it doesn't, you can type the number in on the card.
+
 ## Runeshape prices
 
 This is the only part that looks at your screen. When you press its key, it takes one picture of the box you marked and lets Windows read the words in it. The picture isn't saved or sent anywhere.
 
-It matches those words to a list of rewards and prices them like currency. Finished skill gems aren't sold on the exchange, so it looks those up on the trade site and shows them as "about".
+It matches those words to a list of rewards and prices them like currency, but only ever in exalted or divine, so you can compare them at a glance. Finished skill gems aren't sold on the exchange, so it looks those up on the trade site. That can take a moment, so they fill in one by one, with a "~" in front because they're a rough price.
 
 ## Waystones
 
@@ -54,6 +58,8 @@ It remembers your marks without the numbers, so if you mark "27% less Cooldown R
 ## The trade site's limits
 
 The trade site only lets you search so many times in a few minutes, and it says how many with every answer. Vaaluate keeps count and leaves a fifth of that spare, in case you're using the site yourself.
+
+It also limits how big one search can be. If a search is too big, Vaaluate leaves out the mods that matter least, tries again, and tells you which ones it left out.
 
 If you check the same item again within ten minutes, it uses the first answer. If you've run out of searches, it tells you how long to wait, and it doesn't keep trying in the background.
 
