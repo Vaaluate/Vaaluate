@@ -89,8 +89,8 @@ header { padding: 4px 6px 0; text-align: center; font: 400 17px/23px "Alegreya S
 #flags:not([hidden]) { position: relative; margin-top: 9px; padding-bottom: 1px; }
 #lines { width: calc(418px + var(--panel)); padding: 0 0 4px; max-height: max(120px, min(62vh / var(--size), 100vh / var(--size) - var(--rest))); overflow-y: auto; scrollbar-width: none; }
 #mod-lines:not(:empty) { position: relative; padding-top: 5px; }
-/* The text is in the middle wherever it fits there. `--left` is the room for the line's tier, and `--right` for its tag and its score. */
-.line, .mod { display: grid; grid-template-columns: minmax(var(--left, 0px), 1fr) auto minmax(var(--right, 0px), 1fr); align-items: center; }
+/* The text is always in the middle. `--side` is the room for the wider of the line's two sides. */
+.line, .mod { display: grid; grid-template-columns: minmax(var(--side, 0px), 1fr) auto minmax(var(--side, 0px), 1fr); align-items: center; }
 .line { position: relative; width: 418px; min-height: 24px; padding: 1px 8px; color: var(--mod); cursor: pointer; }
 .line.block { margin-top: 9px; }
 .line.block::before, #mod-lines:not(:empty)::before, #flags::before, #peek section::before { content: ""; position: absolute; left: 50%; top: -5px; width: 260px; height: 8px; margin: -3px 0 0 -130px; background: var(--divider) center / 100% 100% no-repeat; }

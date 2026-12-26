@@ -158,17 +158,14 @@ function countBox(count) {
   return box;
 }
 
-/**
- * Keeps every line in the middle of the card, by leaving as much room on both sides as the wider of its tier and its tag needs.
- * A line with a score leaves each side only what it needs, or it would often take two rows.
- */
+/** Keeps every line in the middle of the card, by leaving as much room on both sides as the wider of them needs: its tier on the left, its tag and score on the right. */
 function centre(rows) {
   const wide = (row, what) => row.querySelector(what)?.offsetWidth ?? 0;
   const sides = rows.map((row) => { // read them all first, then write
-    const left = Math.max(wide(row, ".tiers"), row.querySelector(".range") ? 22 : 0), tag = wide(row, ".marks"), score = wide(row, ".score"), right = tag && score ? tag + 40 : tag + score, both = Math.max(left, right);
-    return row.querySelector(".score") ? [left, right] : [both, both];
+    const tag = wide(row, ".marks"), score = wide(row, ".score");
+    return Math.max(wide(row, ".tiers"), row.querySelector(".range") ? 22 : 0, tag && score ? tag + 40 : tag + score);
   });
-  rows.forEach((row, i) => { row.style.setProperty("--left", `${sides[i][0]}px`); row.style.setProperty("--right", `${sides[i][1]}px`); });
+  rows.forEach((row, i) => row.style.setProperty("--side", `${sides[i]}px`));
 }
 /** A line's range and mod name show beside its text while it is pointed at. Where there is no room for both, they take the place of its tier and its tag. */
 function fitExtras() {
