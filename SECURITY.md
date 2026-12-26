@@ -11,6 +11,6 @@ Tell me:
 
 Only the latest version gets fixes, so check that you're up to date first.
 
-Leave out passwords, session cookies and your game log. You never need to share them.
+Please don't attach your game log, because it has your private chat in it.
 
 If your antivirus flags Vaaluate, or something just isn't working, [send feedback](https://github.com/Vaaluate/Vaaluate/issues/new/choose) instead.
