@@ -220,10 +220,8 @@ test("waystones search by drop chance, modifier count and effectiveness", () => 
   assert.deepEqual(query.filters.map_filters.filters, { map_bonus: { min: 100 }, map_magic_monsters: { min: 26 } });
   assert.deepEqual(query.stats[0].filters, [{ id: "pseudo.pseudo_number_of_affix_mods", value: { min: 8 } }]);
 });
-test("tablets search by their suffixes", () => {
-  const p = plan("TwoLineOneImplicitItem");
-  assert.equal(on(p).length, 2);
-  assert.ok(on(p).every((l) => /Simulacrum|Delirium Encounters/.test(l)));
+test("tablets search by their own mechanic first, then by what any tablet can have", () => {
+  assert.deepEqual(on(plan("TwoLineOneImplicitItem")), ["6% increased Stack size of Simulacrum Splinters found in Map", "Delirium Encounters in Map are 5% more likely to spawn Unique Bosses", "7% increased Pack Size in Map"]);
 });
 test("an enchant counts only once the item can't be changed, on top of the four", () => {
   const item = parseItem(sample("NewExplicitTypeDefinitions"));

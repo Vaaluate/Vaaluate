@@ -31,6 +31,9 @@ for (const [text, [hit]] of [...STATS]) {
   if (inner && !STATS.has(reduced)) STATS.set(reduced, [{ ...hit, stat: { ...hit.stat, better: STATS.get(inner)?.[0].stat.better ?? hit.stat.better }, matcher: { s: reduced, n: 1 } }]);
 }
 
+// Two tablet mods the trade site counts below zero, so further below is the better roll: fog that goes slower, and pits less likely to be empty.
+for (const text of ["Delirium Fog in Map dissipates #% slower", "Abyss Pits in Map are twice as likely to have Rewards"]) for (const { stat } of STATS.get(text) ?? []) stat.better = -1;
+
 /** "ITEM|Divine Orb" -> { name, category, tradeTag, base } */
 export const ITEMS = new Map();
 export const BASE_NAMES = [];

@@ -4064,7 +4064,7 @@ dependencies = [
 
 [[package]]
 name = "vaaluate"
-version = "0.4.20"
+version = "0.4.21"
 dependencies = [
  "arboard",
  "global-hotkey",
@@ -4086,7 +4086,7 @@ dependencies = [
 
 [[package]]
 name = "vaaluate-link"
-version = "0.4.20"
+version = "0.4.21"
 dependencies = [
  "tauri-winres",
 ]

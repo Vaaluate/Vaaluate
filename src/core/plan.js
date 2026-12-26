@@ -208,12 +208,13 @@ function quickSearch(item, o) {
       }
       if (count) add(plan, { id: MOD_COUNT, stat: [MOD_COUNT], label: "Modifiers", value: count, min: count, on: true, priority: 85 });
     }
-    for (const m of merged(item)) {
-      const wanted = item.group === "tablet" && m.affix === "suffix";
-      add(plan, statFilter(m, o.tolerance, { on: wanted, priority: wanted ? 60 : 20 }));
+    const lines = merged(item), ranks = item.group === "tablet" ? rank(item, lines) : null;
+    for (const m of lines) {
+      const r = ranks?.get(m), f = statFilter(m, o.tolerance, { on: r?.score >= PICK, priority: r ? r.score + (r.own ? 0.5 : 0) : 20 });
+      add(plan, f && r ? { ...f, rank: { score: r.score, says: r.says } } : f);
     }
-    plan.filters.sort((a, b) => b.priority - a.priority);
-    return plan;
+    // A tablet with nothing on it that buyers look for is worth what any other of its kind is, so then no mod is searched for.
+    return trim(plan, o.maxFilters);
   }
 
   if (item.rarity === "Normal") {

@@ -25,7 +25,20 @@ const SPELLS = [
   [/^#% increased Curse Magnitudes|Exposure Effect|Elemental Infusion|Mana Cost Efficiency|^# to Spirit$/, "B"], [MANA, "B"], ...COMMON,
 ];
 const SHIELD = [[/to maximum Block chance$/i, "A"], [/increased Block chance$/, "A"], [/Physical Damage Reduction$|Critical|applies to Chaos/, "B"], ...COMMON];
+// A tablet's own league mechanic always comes before what any tablet can have, so nothing in OWN is under a B and nothing in the rest is over one.
+const OWN = /Breach|Hiveblood|Wombgift|Abyss|Delirium|Simulacrum|Ritual|Expedition|Runic Monster|Verisium|Vaal Beacon|Map Boss/;
+const TABLET = [
+  [/Hiveblood found|Wombgifts found/, "S"], [/additional Rare Monsters? when Stabilised|Rare Breach Monsters|^Wombgifts have/, "A"],
+  [/four additional Abysses|Desecrated Currency/, "S"], [/Abyssal Depths|^Abyss Pits|for each closed Pit|Rare Monsters are spawned from Abysses/, "A"],
+  [/Simulacrum Splinters/, "S"], [/increased Deliriousness|Fog in Map dissipates|spawn Unique Bosses|Fracturing Mirrors|pauses the Delirium/, "A"],
+  [/^Ritual Altars in Map allow rerolling|chance to be Omens/, "S"], [/^(Rerolling|Deferring) Favours|^Monsters Sacrificed/, "A"],
+  [/additional Verisium Remnant|additional Runic Modifier|Expedition Logbooks/, "S"], [/increased Verisium$|Duplicate Runic Monsters|Additional Boss|Runic Monster Markers|Expedition Monster Rarity/, "A"],
+  [/Quantity of (Items|Waystones) dropped by Map Bosses/, "S"], [/Rarity of Items dropped by Map Bosses/, "A"],
+  [/additional Crystal from|Vaal Beacon Unique Monster/, "S"], [/Vaal Beacon Chests|^#% increased chance Vaal Beacons summon/, "A"], [OWN, "B"],
+  [/^Monsters have .* Effectiveness$|Rarity of Items found|number of Rare Monsters|increased Monster Rarity|^#% increased Pack Size|Quantity of Waystones found|additional random Modifier/, "B"],
+];
 const LISTS = {
+  Tablet: TABLET, Tablets: TABLET,
   Boots: [[/increased Movement Speed$/, "S"], [RARITY, "B"], [/^#% increased Slowing Potency/, "B"], [/Socketed Augment/, "B"], ...COMMON],
   Gloves: [
     [/increased Attack Speed$|Maximum Frenzy Charges$/, "S"], [/Level of all Melee/, "S"], [FLAT, "A"], [/Critical Damage Bonus$/, "A"],
@@ -104,15 +117,15 @@ const high = (m) => m.tier !== null && m.tier <= 2;
 
 /**
  * Grades an item's mods, given with the lines for the same stat added together. Returns a Map from each mod to { score, says },
- * where `says` is why in plain words, and `twin` is the base's own line for the same thing if that is worth searching for too.
+ * where `says` is why in plain words, `own` marks a tablet's own mechanic, and `twin` is the base's own line for the same thing if that is worth searching for too.
  * Null for an item that has no list, such as a flask.
  */
 export function rank(item, mods) {
   const list = item.base === "Grasping Mail" ? GRASPING : LISTS[item.itemClass];
   if (!list) return null;
-  const jewel = item.group === "jewel", armour = item.group === "armour", weapon = item.group === "weapon", lead = weapon && item.props.dps ? leadDps(item.props) : null;
+  const jewel = item.group === "jewel", tablet = item.group === "tablet", armour = item.group === "armour", weapon = item.group === "weapon", lead = weapon && item.props.dps ? leadDps(item.props) : null;
   const rolled = mods.filter(isRolled), has = (re, ok = high) => rolled.some((m) => re.test(m.ref) && ok(m));
-  const one = (m) => jewel || (m.heads ?? []).some((h) => LICH.test(h?.name ?? "")) || m.rolls?.tiers.length === 1;
+  const one = (m) => jewel || tablet || (m.heads ?? []).some((h) => LICH.test(h?.name ?? "")) || m.rolls?.tiers.length === 1;
   const points = (m, grade) => {
     if (grade === "N") return 0;
     if (!one(m) && m.tier > 5) return Math.max(0, Math.min(PICK - 5, GRADES[grade] - 30));
@@ -166,7 +179,7 @@ export function rank(item, mods) {
     const twin = high(m) && !one(m) && g.grade !== "N" ? mods.find((x) => x.type === "implicit" && x.ref === m.ref && x.value >= m.value / 5) : null;
     if (twin) Object.assign(g, { grade: UP[g.grade], why: "Worth more because the base gives it too." });
     const score = points(m, g.grade);
-    out.set(m, { score, says: `${SAYS[g.grade]} ${kind}${g.grade === "N" ? "" : rollSays(m, one(m))}.${g.why ? ` ${g.why}` : ""}${g.part && score >= PICK ? ` ${weapon ? "It's searched as part of the damage per second." : "It's searched as part of the item's own numbers."}` : ""}`, part: !!g.part, ...(twin && score >= PICK && { twin }) });
+    out.set(m, { score, says: `${SAYS[g.grade]} ${kind}${g.grade === "N" ? "" : rollSays(m, one(m))}.${g.why ? ` ${g.why}` : ""}${g.part && score >= PICK ? ` ${weapon ? "It's searched as part of the damage per second." : "It's searched as part of the item's own numbers."}` : ""}`, part: !!g.part, own: tablet && OWN.test(m.ref), ...(twin && score >= PICK && { twin }) });
   }
   // What corruption added can't be replaced, so it is part of the price. Anything else that is an enchant can be.
   if (item.corrupted || item.mirrored) for (const m of mods) {
@@ -186,7 +199,7 @@ function mostWanted(pairs) {
   return Object.entries(sum).sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-const KIND = { Foci: "foci", "One Hand Maces": "maces", "Two Hand Maces": "maces", "One Hand Swords": "swords", "Two Hand Swords": "swords", "One Hand Axes": "axes", "Two Hand Axes": "axes" };
+const KIND = { Tablet: "tablets", Foci: "foci", "One Hand Maces": "maces", "Two Hand Maces": "maces", "One Hand Swords": "swords", "Two Hand Swords": "swords", "One Hand Axes": "axes", "Two Hand Axes": "axes" };
 const SAYS = { S: "One of the most wanted mods on", A: "A mod many buyers want on", B: "Nice to have on", C: "Few buyers look for this on", N: "Buyers hardly ever pay for this on" };
 const ROLLS = { 1: ", with a top tier roll", 2: ", with a high tier roll", 3: ", with a good tier roll", 4: ", with a middling roll", 5: ", with a low roll" };
 const rollSays = (m, one) => (one || m.tier === null ? "" : ROLLS[m.tier] ?? ", but this roll is too low to count");
