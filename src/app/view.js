@@ -159,6 +159,7 @@ export function linesView(plan, item = {}) {
         tiers: heads.map((h) => `${{ prefix: "P", suffix: "S" }[h.affix] ?? "T"}${h.tier}`),
         // Shown while the line is pointed at.
         rolls: own && own[0] !== own[1] ? (own[0] < 0 ? `${own[0]} to ${own[1]}` : f.minus ? `-${own[0]} to -${own[1]}` : `${own[0]}\u2013${own[1]}`) : "", mod: heads.length === 1 ? heads[0].name ?? "" : "",
+        ...(f.rank && { score: f.rank.score, says: f.rank.says }),
         ...(isDps && { dps: true }),
         ...(item.rarity === "Unique" && blockOf(f) !== "rune" && own && own[0] !== own[1] && { roll: rollOf(f) }),
       };

@@ -89,8 +89,8 @@ header { padding: 4px 6px 0; text-align: center; font: 400 17px/23px "Alegreya S
 #flags:not([hidden]) { position: relative; margin-top: 9px; padding-bottom: 1px; }
 #lines { width: calc(418px + var(--panel)); padding: 0 0 4px; max-height: max(120px, min(62vh / var(--size), 100vh / var(--size) - var(--rest))); overflow-y: auto; scrollbar-width: none; }
 #mod-lines:not(:empty) { position: relative; padding-top: 5px; }
-/* The text is always in the middle. `--side` is the room for the wider of the line's tier and tag. */
-.line, .mod { display: grid; grid-template-columns: minmax(var(--side, 0px), 1fr) auto minmax(var(--side, 0px), 1fr); align-items: center; }
+/* The text is in the middle wherever it fits there. `--left` is the room for the line's tier, and `--right` for its tag and its score. */
+.line, .mod { display: grid; grid-template-columns: minmax(var(--left, 0px), 1fr) auto minmax(var(--right, 0px), 1fr); align-items: center; }
 .line { position: relative; width: 418px; min-height: 24px; padding: 1px 8px; color: var(--mod); cursor: pointer; }
 .line.block { margin-top: 9px; }
 .line.block::before, #mod-lines:not(:empty)::before, #flags::before, #peek section::before { content: ""; position: absolute; left: 50%; top: -5px; width: 260px; height: 8px; margin: -3px 0 0 -130px; background: var(--divider) center / 100% 100% no-repeat; }
@@ -140,7 +140,15 @@ header { padding: 4px 6px 0; text-align: center; font: 400 17px/23px "Alegreya S
 .tight-name .mod-name { right: 8px; padding: 0; text-align: right; }
 .line:is(:hover, :focus-visible, :has(:focus-visible)).tight-range .tags, .line:is(:hover, :focus-visible, :has(:focus-visible)).tight-name:not(.no-name) .marks { visibility: hidden; }
 .no-name .mod-name { display: none; }
+.score { grid-column: 3; grid-row: 1; justify-self: end; padding: 0 4px; font: 500 16px/20px "Alegreya Sans", sans-serif; font-variant-numeric: lining-nums tabular-nums !important; color: #c9c1ae; }
+.score:hover { color: #ffffff; text-decoration: underline; text-underline-offset: 3px; }
+.scored > .marks { margin-right: 36px; padding-right: 0; }
+#why { position: absolute; z-index: 3; right: 9px; width: 270px; padding: 8px 12px 9px; font: 500 15px/19px "Alegreya Sans", sans-serif; color: #c9c1ae; background: var(--bar); border: 1px solid #8d7337; box-shadow: 0 6px 18px #000; pointer-events: none; }
+#why b { display: block; margin-bottom: 2px; font-weight: 700; font-size: 16px; color: #ffffff; }
+#why small { display: block; margin-top: 5px; font-size: 14px; line-height: 17px; color: #8f897c; }
 .mod-name { right: 12px; padding-left: 6px; }
+.scored > .mod-name { right: 44px; }
+.scored.tight-name > .mod-name { max-width: calc(var(--room) - 36px); }
 /* Only while it is pointed at, reached with the keyboard or edited. A click also gives a line the focus, but that alone doesn't count. */
 .line:not(:hover, :focus-visible, :has(:focus-visible)) :is(.range, .mod-name) { visibility: hidden; }
 /* With a tag, the name goes under it, in the height the line already has. */

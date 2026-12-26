@@ -27,7 +27,7 @@ export function connect(actions) {
 }
 
 function draw() {
-  card.hidden = false;
+  card.hidden = false; endExplain();
   const onBase = document.activeElement?.classList.contains("base");
   nameOn($("name"), view.name, view.rarity, view.sub, view.base?.name);
   drawBase(onBase);
@@ -158,11 +158,17 @@ function countBox(count) {
   return box;
 }
 
-/** Keeps every line in the middle of the card, by leaving as much room on both sides as the wider of its tier and its tag needs. */
+/**
+ * Keeps every line in the middle of the card, by leaving as much room on both sides as the wider of its tier and its tag needs.
+ * A line with a score leaves each side only what it needs, or it would often take two rows.
+ */
 function centre(rows) {
   const wide = (row, what) => row.querySelector(what)?.offsetWidth ?? 0;
-  const sides = rows.map((row) => Math.max(wide(row, ".tiers"), wide(row, ".marks"), row.querySelector(".range") ? 22 : 0));
-  rows.forEach((row, i) => row.style.setProperty("--side", `${sides[i]}px`));
+  const sides = rows.map((row) => { // read them all first, then write
+    const left = Math.max(wide(row, ".tiers"), row.querySelector(".range") ? 22 : 0), tag = wide(row, ".marks"), score = wide(row, ".score"), right = tag && score ? tag + 40 : tag + score, both = Math.max(left, right);
+    return row.querySelector(".score") ? [left, right] : [both, both];
+  });
+  rows.forEach((row, i) => { row.style.setProperty("--left", `${sides[i][0]}px`); row.style.setProperty("--right", `${sides[i][1]}px`); });
 }
 /** A line's range and mod name show beside its text while it is pointed at. Where there is no room for both, they take the place of its tier and its tag. */
 function fitExtras() {
@@ -188,7 +194,7 @@ function fade(box) {
   box.classList.toggle("above", box.scrollTop > 1);
   box.classList.toggle("below", box.scrollTop + box.clientHeight < box.scrollHeight - 1);
 }
-for (const id of ["lines", "way-mods"]) $(id).addEventListener("scroll", () => fade($(id)), { passive: true });
+for (const id of ["lines", "way-mods"]) $(id).addEventListener("scroll", () => { fade($(id)); endExplain(); }, { passive: true });
 
 /** "27-36 (fire), 9-13 (cold)" with each kind of damage in its own colour instead of a word. */
 const valueOf = (text) => text.split(/(, )/).map((part) => { const [, n, kind] = /^(.+) \((fire|cold|lightning|chaos)\)$/.exec(part) ?? []; return n ? Object.assign(el("span", kind, n), { title: `${kind[0].toUpperCase()}${kind.slice(1)}` }) : part; });
@@ -220,12 +226,33 @@ function drawLine(l, first) {
   const marks = l.marks.filter((m) => m !== "rune" || !l.from); // the rune's name under the text says it already, and a tag would push a long line off centre
   if (marks.length) row.append(el("span", "marks", ...markTags(marks)));
   if (l.mod) row.append(el("span", "mod-name", l.mod));
+  if (l.score !== undefined) row.append(scoreOf(l, row));
   const flip = () => { l.on = !l.on; changed = true; draw(); };
   row.onclick = flip;
   row.onkeydown = (e) => { if (e.target === row && e.key === " ") { e.preventDefault(); flip(); } };
   if (l.range) row.append(numberBoxes(l, row));
   return row;
 }
+
+/** How much buyers want the mod, at the right edge. Pointing at the number says what it means. */
+function scoreOf(l, row) {
+  const score = el("span", "score", String(l.score));
+  score.title = ""; // or the line's own tooltip would cover the box
+  score.role = "img"; score.ariaLabel = `Score: ${l.score} out of 100. ${l.says}`;
+  score.onmouseenter = () => explain(l, row);
+  score.onmouseleave = endExplain;
+  row.classList.add("scored");
+  return score;
+}
+function explain(l, row) {
+  const box = $("why"), at = row.getBoundingClientRect(), c = card.getBoundingClientRect();
+  box.querySelector("b").textContent = `Score: ${l.score} out of 100`;
+  box.querySelector("p").textContent = l.says;
+  box.hidden = false;
+  const h = box.offsetHeight * size, below = at.bottom + 2 + h <= innerHeight - EDGE;
+  box.style.top = `${((below ? at.bottom + 2 : at.top - 2 - h) - c.top) / size}px`;
+}
+function endExplain() { $("why").hidden = true; }
 
 /** The least and the most to search for. An empty box means no limit. Changing a number also adds its line to the search. */
 function numberBoxes(l, row) {

@@ -12,10 +12,12 @@ Then it draws the card on top of the game. If it's a rare, it waits for you to p
 
 If you searched for every mod on a rare, you'd usually find nothing, because hardly anyone sells one with the same mods. So it picks up to four things that people tend to pay for:
 
-- The damage per second on a weapon, or the armour, evasion or energy shield on armour.
-- Mods like life, resistances, movement speed and skill levels. The better the tier, the more likely it gets picked.
+- The damage per second on a weapon, or the armour, evasion or energy shield on armour if there's a high roll behind it.
+- The mods people want most on that kind of item, like movement speed on boots or skill levels on a wand.
 
-Things like light radius and stun normally get left out.
+Every mod gets a score out of 100, which is the number on the right of the card. Most of it is how wanted the mod is on that kind of item, and a better tier adds a bit more. Anything from 45 can be picked. Some mods are worth more together, like a high flat armour roll with a high increased armour roll. On rings and amulets it works out who the item is for first, so attack damage counts for nothing on a caster's ring.
+
+The scores are our own opinion of what sells, not something measured from prices. Point at one to see what it means. Things like light radius and stun get 0.
 
 It starts from your own rolls. If fewer than three items match, it asks for a bit less, and the card tells you. If more than 500 match, it adds another good mod or two, because the cheapest of 500 doesn't say much about yours.
 

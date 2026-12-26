@@ -43,8 +43,8 @@ test("Windows line endings make no difference", () => {
   assert.equal(parseItem(sample("RareItem").replace(/\n/g, "\r\n")).mods.length, parseItem(sample("RareItem")).mods.length);
 });
 test("picks the lines that carry the price", () => {
-  assert.deepEqual(on(plan("BowThreeAugments")), ["Physical DPS"]);
-  assert.deepEqual(on(plan("NewExplicitTypeDefinitions")), ["+3 to Level of all Spell Skills", "29% increased Spell Damage", "+30 to Spirit", "+17% to Fire and Chaos Resistances"]);
+  assert.deepEqual(on(plan("BowThreeAugments")), ["Physical DPS", "Critical Hit Chance"]);
+  assert.deepEqual(on(plan("NewExplicitTypeDefinitions")), ["+3 to Level of all Spell Skills", "29% increased Spell Damage", "+30 to Spirit", "+37% to Cold Resistance"]);
   assert.equal(plan("NewExplicitTypeDefinitions").filters[0].min, 3);
 });
 test("life, attributes and resistances are searched as themselves", () => {
@@ -69,9 +69,11 @@ test("a unique is searched by name and by the rolls that are good for it", () =>
   assert.match(plain.notes[0], /ordinary one/);
 });
 test("a mod is matched whether it is natural, fractured, desecrated or crafted", () => {
-  const { query } = toQuery(plan("NewExplicitTypeDefinitions"));
+  const all = plan("NewExplicitTypeDefinitions");
+  for (const f of all.filters) f.on = f.block === "mods";
+  const { query } = toQuery(all);
   assert.equal(query.stats.length, 1, "the site's explicit search covers them all, and naming each kind makes a search too heavy");
-  assert.ok(query.stats[0].filters.length && query.stats[0].filters.every((f) => f.id.startsWith("explicit.")));
+  assert.ok(query.stats[0].filters.length && query.stats[0].filters.every((f) => /^(explicit|pseudo)\./.test(f.id)));
 });
 test("reduced penalties search the right direction", () => {
   const f = plan("ArmourHighValueRareItem").filters.find((x) => /Bleeding/.test(x.label));

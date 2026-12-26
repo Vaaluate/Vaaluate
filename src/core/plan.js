@@ -3,6 +3,7 @@ import { ITEMS } from "./data.js";
 import { isTraded } from "./exchange.js";
 import { marksOf } from "./marks.js";
 import { noRolls } from "./parse.js";
+import { leadDps, PICK, rank } from "./rank.js";
 import { numbersOf, oneLine, patternOf, runesIn } from "./runes.js";
 
 // Decides what to search for, so the player doesn't have to. Everything it picks stays editable.
@@ -35,9 +36,9 @@ const SUMS = [
   [/^# to (Strength|Dexterity|Intelligence) and (Strength|Dexterity|Intelligence)$/, { attributes: 2 }],
   [/^# to all Attributes$/, { attributes: 3 }],
 ];
-const TOTALS = { // label, smallest value worth searching for, priority
-  life: ["Total Maximum Life", 50, 80], eleRes: ["Total Elemental Resistance", 40, 75], chaosRes: ["Total Chaos Resistance", 13, 60],
-  mana: ["Total Maximum Mana", 80, 40], attributes: ["Total Attributes", 35, 30], es: ["Total Maximum Energy Shield", 30, 70],
+const TOTALS = { // label, priority
+  life: ["Total Maximum Life", 80], eleRes: ["Total Elemental Resistance", 75], chaosRes: ["Total Chaos Resistance", 60],
+  mana: ["Total Maximum Mana", 40], attributes: ["Total Attributes", 30], es: ["Total Maximum Energy Shield", 70],
 };
 // These lines are already counted inside a weapon's damage or an armour piece's defences.
 const GOOD_ROLL = 0.6; // from this far up its range, a unique's roll is part of the price
@@ -51,30 +52,6 @@ const FEEDS = {
   pdps: /Physical Damage|Attack Speed/, edps: /(Fire|Cold|Lightning) Damage|Attack Speed/, dps: /Damage|Attack Speed/,
   aps: /Attack Speed/, crit: /Critical/, ar: /Armour/, ev: /Evasion/, es: /Energy Shield/, spirit: /Spirit/,
 };
-// What each mod is worth to a buyer, from 0 to 100. The first match counts, so the mods nobody searches for come first.
-// With its tier added, a mod is ticked from 60. One that isn't listed gets UNLISTED, which takes a top tier to be ticked:
-// a T1 mod is more likely to matter than not, and leaving it out makes a good item look cheap.
-const UNLISTED = 50, WANTED = 60;
-const PRIORITY = [
-  [/Accuracy|Stun|Light Radius|Thorns|Attribute Requirements|Bleeding|Poison|Ignite|Flammability|Freeze Buildup|chance to Shock/, 10],
-  [/Leech|per enemy killed|per Enemy Hit|Regenerat.* Life|Life Regeneration|Flask|Charm (Charges|Effect)|Duration on you|on you expire|Presence Area|Break #% increased Armour|Rage when Hit|Movement Speed Penalty|Recouped as Mana/i, 10],
-  [/Mana Regeneration/, 35], [/^# to (Armour|Evasion Rating)$|^#% increased (Armour|Evasion Rating)$/, 35],
-  [/^# to Level of all/, 95], [/increased Movement Speed$/, 90], [/to (all )?Maximum .*Resistances?$/, 88], [/^# to Spirit$/, 85],
-  [/additional (Projectile|Arrow|bolt)/i, 85], [/of Armour also applies to/, 82], [/increased maximum Life$/, 80],
-  [/(increased|more) Spell Damage$/, 78], [/of Damage as Extra/, 76], [/^Gain Deflection Rating/, 76], [/increased Cast Speed$/, 74],
-  [/increased maximum (Energy Shield|Mana)$/, 72], [/increased (Fire|Cold|Lightning|Chaos|Elemental) Damage/, 72],
-  [/^Allies in your Presence (deal|have)/, 70], [/increased Damage with Bow Skills/, 70], [/Energy Shield Recharge Rate/, 68], [/Recouped as Life|taken from Mana before Life/, 66],
-  [/Critical (Spell )?(Hit Chance|Damage Bonus)/, 65], [/increased Rarity of Items found$/, 64],
-  [/^Adds # to # .* Damage to Attacks$/i, 62], [/increased Attack Speed$/, 62], [/^Minions (deal|have #% increased (Attack and Cast Speed|maximum Life))/, 62], [/Curse Magnitudes/, 62],
-  [/Charm Slot|increased Cooldown Recovery Rate$/, 60],
-];
-
-// A strong roll of a middling mod sells better than a weak roll of a good one, so the tier moves a mod up or down.
-const TIER_WEIGHT = { 1: 15, 2: 10, 3: 4, 4: 0, 5: -8 };
-const tierWeight = (tier) => (tier == null ? 0 : TIER_WEIGHT[tier] ?? -30);
-// These add up several mods, so their size says more than any one tier.
-const ADDED_UP = ["eleRes", "attributes"];
-
 /** The name an item goes by on the game's exchange and poe.ninja. */
 export const marketName = (item) => (item.group === "uncut" ? `${item.base} (Level ${item.gemLevel})` : item.group === "currency" ? item.base : item.name);
 
@@ -251,27 +228,35 @@ function quickSearch(item, o) {
   if (item.category) plan.category = item.category; else plan.type = item.base;
   plan.rarity = item.rarity === "Magic" ? "magic" : "nonunique";
   const min = (v) => lowest(v, o.tolerance);
-  const p = item.props;
+  const p = item.props, lines = merged(item), ranks = rank(item, lines);
+  // Without a list for this kind of item, the tier alone decides.
+  const score = (m) => (ranks ? ranks.get(m)?.score ?? 0 : m.tier ? Math.max(0, 50 - m.tier) : 40);
+  const ranked = (f, m) => { const r = ranks?.get(m); if (f && r) f.rank = { score: r.score, says: r.says }; return f; };
+  const best = (id) => Math.max(0, ...lines.filter((m) => ranks?.get(m)?.part && FEEDS[id].test(m.ref)).map(score)); // of the mods inside one of the item's own numbers
 
   if (item.group === "weapon" && p.dps) {
-    const lead = p.pdps >= p.dps * 0.7 ? "pdps" : p.edps >= p.dps * 0.7 ? "edps" : "dps";
+    const lead = leadDps(p);
     const names = { pdps: "Physical DPS", edps: "Elemental DPS", dps: "Total DPS" };
     for (const k of ["pdps", "edps", "dps"]) if (p[k] && (k === lead || p[k] !== p[lead])) add(plan, { id: k, label: names[k], value: p[k], min: min(p[k]), on: k === lead, priority: k === lead ? 120 : 25 });
-    if (p.crit) add(plan, { id: "crit", label: "Critical Hit Chance", value: p.crit, min: p.crit, on: p.crit >= 9, priority: 63 });
+    // A base with a lot of it is wanted for that, whatever rolled on it.
+    const crit = Math.max(p.crit >= 9 ? PICK : 0, ...lines.filter((m) => m.ref === "#% to Critical Hit Chance").map(score));
+    if (p.crit) add(plan, { id: "crit", label: "Critical Hit Chance", value: p.crit, min: p.crit, on: crit >= PICK, priority: Math.max(24, crit) });
     add(plan, { id: "aps", label: "Attacks per Second", value: p.aps, min: p.aps, on: false, priority: 24 });
   }
   if (item.group === "armour") {
     const names = { ar: "Armour", ev: "Evasion Rating", es: "Energy Shield", ward: "Runic Ward" };
     const has = Object.keys(names).filter((k) => p[k]);
-    has.forEach((k) => add(plan, { id: k, label: names[k], value: p[k], min: min(p[k]), on: true, priority: 82 - has.indexOf(k) }));
+    // Together they count as one of the few. Runic Ward comes with the base, and nothing that rolls adds to it.
+    has.forEach((k) => { const n = k === "ward" ? 65 : best(k); add(plan, { id: k, label: names[k], value: p[k], min: min(p[k]), on: n >= PICK, priority: Math.max(30, n) - has.indexOf(k) / 10, slot: "defence" }); });
     if (p.block) add(plan, { id: "block", label: "Block Chance", value: p.block, min: p.block, on: false, priority: 20 });
   }
-  if (p.spirit) add(plan, { id: "spirit", label: "Spirit", value: p.spirit, min: min(p.spirit), on: true, priority: 88 });
+  const spirit = Math.max(0, ...lines.filter((m) => m.ref === "#% increased Spirit").map(score));
+  if (p.spirit) add(plan, { id: "spirit", label: "Spirit", value: p.spirit, min: min(p.spirit), on: spirit >= PICK, priority: Math.max(30, spirit) });
 
   const adds = {}; // what goes into each total
   const rest = [], parts = [];
-  const inNumber = (m) => add(plan, { ...statFilter(m, o.tolerance, { on: false, priority: 8 }), counted: "number", into: Object.keys(FEEDS).filter((id) => FEEDS[id].test(m.ref)) });
-  for (const m of merged(item)) {
+  const inNumber = (m) => add(plan, { ...ranked(statFilter(m, o.tolerance, { on: false, priority: 8 }), m), counted: "number", into: Object.keys(FEEDS).filter((id) => FEEDS[id].test(m.ref)) });
+  for (const m of lines) {
     if (m.type === "rune") continue;
     if (p.spirit && m.ref === "#% increased Spirit") { inNumber(m); continue; }
     if ((item.group === "weapon" && LOCAL_WEAPON.test(m.ref)) || (item.group === "armour" && LOCAL_ARMOUR.test(m.ref))) {
@@ -283,41 +268,39 @@ function quickSearch(item, o) {
     parts.push(m);
     for (const [k, x] of Object.entries(sum)) (adds[k] ??= []).push({ m, value: m.value * x });
   }
-  const worth = (k, mods) => TOTALS[k][2] + (ADDED_UP.includes(k) ? 0 : tierWeight(tiersOf(mods.flatMap((m) => m.heads))[0]));
+  const picked = (m) => m.type !== "implicit" && m.type !== "enchant" && m.type !== "skill" && score(m) >= PICK;
   // Totals are there for the player to pick. They are never searched otherwise, because 30 Strength isn't 30 Dexterity to a buyer.
   for (const [k, from] of Object.entries(adds).filter(([, from]) => from.length > 1)) {
-    const value = from.reduce((n, a) => n + a.value, 0), [label, floor] = TOTALS[k];
-    add(plan, { id: PSEUDO[k], stat: [PSEUDO[k]], label, value, min: min(value), block: "totals", on: false, priority: worth(k, from.map((a) => a.m)) });
+    const value = from.reduce((n, a) => n + a.value, 0), [label, priority] = TOTALS[k];
+    add(plan, { id: PSEUDO[k], stat: [PSEUDO[k]], label, value, min: min(value), block: "totals", on: false, priority });
   }
   for (const m of parts) {
-    // Mods that do the same kind of thing matter once they add up to enough, but each is searched as itself. Weak ones, and what comes with the base, are left out.
-    const minor = m.type === "implicit" || m.type === "enchant" || m.tier > 5;
-    const counts = Object.entries(adds).filter(([k, from]) => from.some((a) => a.m === m) && from.reduce((n, a) => n + a.value, 0) >= TOTALS[k][1] && (from.length === 1 || !minor)).map(([k]) => worth(k, [m]) + tierWeight(m.tier) / 100);
-    const f = statFilter(m, o.tolerance, { on: counts.length > 0, priority: Math.max(6, ...counts) }), one = ONE.find(([re]) => re.test(m.ref));
+    const f = ranked(statFilter(m, o.tolerance, { on: picked(m), priority: Math.max(6, score(m)) }), m), one = ONE.find(([re]) => re.test(m.ref));
     // The site's total would also count the item's other lines for the same resistance or attribute, so with one of those the mod itself is searched.
     const kind = /Fire|Cold|Lightning|Chaos|Strength|Dexterity|Intelligence/.exec(m.ref)?.[0], twice = parts.some((x) => x !== m && (x.ref === m.ref || (kind && (x.ref.includes(kind) || (kind !== "Chaos" && /to all (Elemental Resistances|Attributes)/.test(x.ref) && /Resistance/.test(x.ref) === /Resistance/.test(m.ref))))));
     if (f && one && !twice) f.stat = [m.ref.replace(...one).toLowerCase()];
     if (f) f.into = Object.keys(adds).filter((k) => adds[k].some((a) => a.m === m)).map((k) => PSEUDO[k]);
-    add(plan, f && !counts.length ? { ...f, counted: "total" } : f);
+    add(plan, f && !picked(m) ? { ...f, counted: "total" } : f);
   }
   // The player should know when part of the item isn't in the price, whether or not they could have ticked it.
   const untradeable = item.mods.filter((m) => m.type !== "rune" && !statFilter({ ...m, heads: [] }, 0, {}));
   plan.missed = item.group === "currency" ? [] : [...item.unknown, ...untradeable].map((m) => m.text); // what a rune or a fragment says is the same on every copy
   const settled = item.corrupted || item.mirrored; // its enchant can't be replaced, so it is part of the price
   for (const m of rest) {
-    const base = PRIORITY.find(([re]) => re.test(m.ref))?.[1] ?? UNLISTED;
-    const weak = m.tier !== null && m.tier > 5;
-    const wanted = !weak && base >= UNLISTED && base + tierWeight(m.tier) >= WANTED;
     if (settled && m.type === "enchant") continue;
-    const implicit = m.type === "implicit" || m.type === "enchant";
-    add(plan, statFilter(m, m.type === "skill" ? 0 : o.tolerance, { on: !implicit && wanted, priority: implicit ? base / 2 : base + tierWeight(m.tier) }));
+    add(plan, ranked(statFilter(m, m.type === "skill" ? 0 : o.tolerance, { on: picked(m), priority: score(m) }), m));
   }
   ilvl(plan, item, false);
   if (item.quality > 20) add(plan, { ...quality(item), on: false, priority: 15 });
 
+  // The base's own line for the same thing as a good mod goes with it, on top of the usual few.
+  const twins = [...(ranks ?? [])].filter(([, r]) => r.twin).map(([m, r]) => [idOf(m), plan.filters.find((f) => f.id === idOf(r.twin))]).filter(([, f]) => f);
+  for (const [id, f] of twins) f.priority = plan.filters.find((x) => x.id === id).priority - 0.1;
   trim(plan, o.maxFilters);
-  if (settled) enchants(plan, item, o);
-  if (!plan.filters.some((f) => f.on) && plan.filters.length) plan.filters[0].on = true;
+  for (const [id, f] of twins) f.on = plan.filters.find((x) => x.id === id).on;
+  if (settled) enchants(plan, item, o, lines, ranks);
+  const first = plan.filters.find((f) => f.block !== "totals"); // something has to be searched for, but the app never picks a total
+  if (first && !plan.filters.some((f) => f.on)) first.on = true;
   return plan;
 }
 
@@ -337,8 +320,8 @@ function add(plan, f) { if (f?.stat || f?.value != null) plan.filters.push(f); }
 /** Best first, with only the strongest few switched on. */
 function trim(plan, max) {
   plan.filters.sort((a, b) => b.priority - a.priority);
-  let on = 0;
-  for (const f of plan.filters) if (f.on && ++on > max) f.on = false;
+  const taken = new Set();
+  for (const f of plan.filters) if (f.on) { const slot = f.slot ?? f.id; if (taken.size < max) taken.add(slot); else if (!taken.has(slot)) f.on = false; }
   return plan;
 }
 
@@ -397,9 +380,12 @@ export function numbersWith(item, plan) {
 
 /** Ticked on top of the usual few. Listed after them, so a search that finds too little drops these first. */
 const TWO_SOCKETS = /Body Armours|Two Hand|Staves|Quarterstaves|Bows|Crossbows|Spears/;
-function enchants(plan, item, o) {
+function enchants(plan, item, o, lines = merged(item), ranks = null) {
   const at = plan.filters.findLastIndex((f) => f.on) + 1;
-  const extra = merged(item).filter((m) => m.type === "enchant" && m.value !== null).map((m) => statFilter(m, o.tolerance, { on: !MINOR.test(m.ref), priority: 0 })).filter(Boolean);
+  const extra = lines.filter((m) => m.type === "enchant" && m.value !== null).map((m) => {
+    const r = ranks?.get(m), f = statFilter(m, o.tolerance, { on: r ? r.score >= PICK : !MINOR.test(m.ref), priority: 0 });
+    return f && r ? { ...f, rank: { score: r.score, says: r.says } } : f;
+  }).filter(Boolean);
   const seen = new Set(extra.map((f) => f.id));
   const kept = plan.filters.filter((f) => !seen.has(f.id));
   plan.filters = [...kept.slice(0, at), ...extra, ...kept.slice(at)];
@@ -415,7 +401,7 @@ function ilvl(plan, item, relevant) {
 /** A narrower search, for when so many items match that the cheapest ones say little about this one: up to two more of its good lines, or null. */
 export function tighten(plan) {
   const next = structuredClone(plan);
-  const more = next.filters.filter((f) => !f.on && f.stat && !f.counted && f.block === "mods" && f.priority >= WANTED).slice(0, 2);
+  const more = next.filters.filter((f) => !f.on && f.stat && !f.counted && f.block === "mods" && f.rank?.score >= PICK).slice(0, 2);
   for (const f of more) f.on = true;
   return more.length ? next : null;
 }

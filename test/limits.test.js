@@ -115,7 +115,7 @@ test("a base's quality stays in the search, however few mods the site has room f
 });
 test("a good line outside the usual ones is searched, and nobody's favourites aren't", () => {
   const ticked = (text) => planSearch(parseItem(text)).filters.filter((f) => f.on).map((f) => f.label);
-  assert.deepEqual(ticked(text("ArmourGloves")), ["+42% of Armour also applies to Elemental Damage", "+148 to maximum Life", "Armour"]);
+  assert.deepEqual(ticked(text("ArmourGloves")), ["Armour", "+148 to maximum Life", "+42% of Armour also applies to Elemental Damage"]);
   assert.ok(!ticked(text("BowThreeAugments")).some((l) => /Leech/.test(l)));
 });
 test("a search with too many matches that says nothing useful is narrowed once, and the card says so when that isn't enough", async () => {
@@ -282,14 +282,14 @@ Item Level: 81
 { Implicit Modifier }
 +11(7-13)% to Chaos Resistance
 --------
-{ Prefix Modifier "Frigid" (Tier: 2) }
-Adds 18(16-19) to 30(27-32) Cold damage to Attacks
-{ Fractured Prefix Modifier "Buzzing" (Tier: 3) }
-Adds 2(1-3) to 46(40-52) Lightning damage to Attacks (fractured)
+{ Prefix Modifier "Blue" (Tier: 3) }
++140(125-149) to maximum Mana
+{ Fractured Prefix Modifier "Incanter's" (Tier: 1) }
+29(27-30)% increased Spell Damage (fractured)
 { Prefix Modifier "Smiting" (Tier: 1) }
 40(35-40)% increased Lightning Damage
 { Desecrated Suffix Modifier "of Legerdemain" (Tier: 1) }
 20(17-20)% increased Cast Speed (desecrated)`))).query;
   assert.equal(stats.length, 1);
-  assert.deepEqual(stats[0].filters.map((f) => [f.id.split(".")[0], f.value.min]), [["explicit", 20], ["explicit", 40], ["explicit", 24], ["explicit", 24]]);
+  assert.deepEqual(stats[0].filters.map((f) => [f.id.split(".")[0], f.value.min]), [["explicit", 29], ["explicit", 20], ["explicit", 40], ["explicit", 140]]);
 });
