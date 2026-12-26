@@ -23,7 +23,9 @@ small { display: block; font-size: 15px; line-height: 19px; }
 .note { font-size: 15px; line-height: 19px; min-height: 38px; }
 .note.bad, #problem { color: #ff8ba3; }
 #problem { margin-top: 12px; }
-#check { margin-top: 6px; }
+#check, #reset-keys { margin-top: 6px; }
+#reset-keys { margin-bottom: 8px; }
+#reset-keys:disabled { background: var(--bar); }
 #welcome { margin-bottom: 14px; padding: 10px 14px 11px; border: 1px solid var(--edge); background: var(--bar); color: #ffffff; }
 #welcome b { color: var(--accent); }
 .fine { margin-top: 16px; font-size: 14px; line-height: 18px; }

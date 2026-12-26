@@ -25,6 +25,7 @@ async function draw() {
   $("version").textContent = `Version ${info.version}`;
   for (const b of document.querySelectorAll(".key")) if (b !== recording) b.firstElementChild.textContent = info.keys[SLOT[b.dataset.key]];
   for (const i of document.querySelectorAll("[data-switch]")) i.checked = s[i.dataset.switch];
+  $("reset-keys").disabled = info.default_keys;
   const options = leagues.some((l) => l.id === s.league) ? leagues : [{ id: s.league, text: s.league }, ...leagues];
   $("league").replaceChildren(...options.map((l) => new Option(l.text, l.id, false, l.id === s.league)));
   $("margin").value = s.roll_margin; $("size").value = s.card_size;
@@ -88,6 +89,7 @@ addEventListener("blur", () => { if (recording) { stop(); draw(); } });
 $("league").onchange = (e) => change({ league: e.target.value });
 $("margin").onchange = (e) => change({ roll_margin: Number(e.target.value) });
 $("size").onchange = (e) => change({ card_size: e.target.value });
+$("reset-keys").onclick = () => { stop(); change("reset_hotkeys"); };
 $("forget").onclick = () => change("forget_rune_area");
 for (const i of document.querySelectorAll("[data-switch]")) i.onchange = () => change({ [i.dataset.switch]: i.checked });
 $("check").onclick = async () => {

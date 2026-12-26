@@ -66,6 +66,10 @@ impl Settings {
         for (i, k) in self.keys_mut().into_iter().enumerate() { if i != which && Hotkey::read(k).as_ref() == Some(&new) { *k = old.clone(); } }
         Ok(())
     }
+    fn reset_keys(&mut self) {
+        let usual = Settings::default();
+        (self.hotkey, self.rewards_hotkey, self.waystone_hotkey) = (usual.hotkey, usual.rewards_hotkey, usual.waystone_hotkey);
+    }
     /// The waystone key came later, so an older settings file may have given its usual keys to another hotkey already. That one keeps them.
     fn part_keys(&mut self) {
         let taken = [Hotkey::read(&self.hotkey), Hotkey::read(&self.rewards_hotkey)];
@@ -102,6 +106,7 @@ pub struct Info {
     settings: Settings,
     /// The two hotkeys as the player reads them.
     keys: [String; 3],
+    default_keys: bool,
     leagues: Vec<League>,
     version: String,
     update: Option<Update>,
@@ -117,7 +122,7 @@ pub async fn settings_info(app: AppHandle, state: State<'_, App>, link: State<'_
     let browser = link.known().await;
     let now = state.settings.lock().unwrap().clone();
     Ok(Info {
-        browser, keys: now.keys().map(shown),
+        browser, keys: now.keys().map(shown), default_keys: now.keys() == Settings::default().keys(),
         settings: now, leagues: state.leagues.lock().unwrap().clone(), version: app.package_info().version.to_string(),
         update: state.update.lock().unwrap().clone(), installed: installed(), just_updated: std::env::args().any(|a| a == UPDATED), first_run: state.first_run,
     })
@@ -126,7 +131,7 @@ pub async fn settings_info(app: AppHandle, state: State<'_, App>, link: State<'_
 /// One changed setting. The reply says in plain words why a value was refused.
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Change { League(String), Hotkey(String), RewardsHotkey(String), WaystoneHotkey(String), OpenOnStartup(bool), CheckUpdates(bool), BrowserSearch(bool), Discord(bool), TradeLog(bool), RollMargin(u8), CardSize(String), ForgetRuneArea }
+pub enum Change { League(String), Hotkey(String), RewardsHotkey(String), WaystoneHotkey(String), OpenOnStartup(bool), CheckUpdates(bool), BrowserSearch(bool), Discord(bool), TradeLog(bool), RollMargin(u8), CardSize(String), ForgetRuneArea, ResetHotkeys }
 
 #[tauri::command]
 pub fn change_settings(app: AppHandle, state: State<App>, change: Change) -> Result<(), String> {
@@ -153,6 +158,7 @@ pub fn change_settings(app: AppHandle, state: State<App>, change: Change) -> Res
         Change::Discord(on) => save(&state, |s| s.discord = on),
         Change::RollMargin(m) => save(&state, |s| s.roll_margin = m),
         Change::CardSize(c) => save(&state, |s| s.card_size = c),
+        Change::ResetHotkeys => save(&state, Settings::reset_keys),
         Change::ForgetRuneArea => save(&state, |s| s.rune_area = None),
     }
     let _ = app.emit("settings", ());
@@ -325,6 +331,9 @@ mod tests {
         assert_eq!(s.keys(), ["F5", "Ctrl+Shift+W", "Ctrl+D"]);
         assert!(s.set_key(0, "".into()).is_err());
         assert_eq!(s.keys()[0], "F5");
+        s.league = "Standard".into();
+        s.reset_keys();
+        assert_eq!((s.keys(), s.league.as_str()), (["Ctrl+D", "Ctrl+Shift+D", "Ctrl+Shift+W"], "Standard"));
         let mut old: Settings = serde_json::from_str(r#"{"hotkey":"Ctrl+Shift+W"}"#).unwrap();
         old.part_keys();
         assert_eq!(old.keys(), ["Ctrl+Shift+W", "Ctrl+Shift+D", "Ctrl+Alt+W"]);
