@@ -46,8 +46,8 @@ export class Market {
     const paid = this.hour?.league === league ? this.hour.paid : null;
     if (!paid && !this.averages.prices) { this.averages = null; throw new Error("Can't get prices right now. Try again in a few minutes."); }
     const prices = new Map(this.averages.prices), rates = {};
-    // An item that hardly anyone traded in that hour keeps poe.ninja's average, which covers more trades.
-    for (const [name, p] of paid?.prices ?? []) if (!p.rough || !prices.has(name)) prices.set(name, p);
+    // An item that was traded little in that hour keeps poe.ninja's average, which covers more trades.
+    for (const [name, { thin, ...p }] of paid?.prices ?? []) if (!(p.rough || thin) || !prices.has(name)) prices.set(name, p);
     prices.set("Exalted Orb", { ...prices.get("Exalted Orb"), each: 1, rough: false });
     // Sellers can ask for any currency, such as one Regal Orb for a cheap unique.
     for (const [key, { tradeTag }] of ITEMS) { const p = tradeTag && prices.get(key.slice(key.indexOf("|") + 1)); if (p) rates[tradeTag] = p.each; }

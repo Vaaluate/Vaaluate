@@ -3,8 +3,8 @@ import { load } from "./data.js";
 
 // Small text gets misread in the same few ways ("Orb" as "01b", "m" as "nn", "G" as "C,"), so both sides are written the misread way.
 const squash = (s) => s.toLowerCase().replace(/[’'`]/g, "").replace(/\b[o0][r1l]b\b/g, "orb").replace(/\bc,/g, "g").replace(/nn|rn/g, "m").replace(/[^a-z0-9]+/g, " ").trim();
-/** name -> what sort of reward it is: "gem", "random" (can't be priced), "quest" (can't be traded) or null. */
-const REWARDS = (await load("rewards.json")).map(([name, kind = null]) => ({ name, kind, key: squash(name) }));
+/** What sort of reward each is, "gem", "random" (can't be priced), "quest" (can't be traded) or null, and the amounts the game gives it in. */
+const REWARDS = (await load("rewards.json")).map(([name, kind = null, counts = [1]]) => ({ name, kind, counts, key: squash(name) }));
 
 /** Joins words into lines, top to bottom. A wide gap starts a new line, so a tooltip beside the window stays apart from it. */
 export function toLines(words) {
@@ -25,6 +25,9 @@ export function toLines(words) {
   });
 }
 
+/** The amount as it was read, if the game gives that many. If not it was misread, and only sure when there is just one it could be. */
+const amount = ({ counts }, read) => (counts.includes(read) ? read : counts.length === 1 ? counts[0] : null);
+
 /**
  * "3x Perfect Regal Orb", "Skill Level 20: Rain of Blades", "Support: Healing Runes" or "Unique Ring", else null.
  * `count` is null when the name is clear but the number in front of it isn't: a guess could be ten times out.
@@ -38,16 +41,15 @@ export function readReward(text) {
   const other = (r) => r.kind !== "gem";
   // The number goes first, or a long name would take "IX" for a few misread letters of its own.
   const [, number, name] = NUMBERED.exec(text) ?? [], counted = name && closest(name, other);
-  if (counted) return { name: counted.name, kind: counted.kind, count: digits(number) || null, level: null };
-  // Unique rewards have no number in front. Anything else should, so without one the number was missed.
+  if (counted) return { name: counted.name, kind: counted.kind, count: amount(counted, digits(number)), level: null };
   const bare = closest(text, other);
-  if (bare) return { name: bare.name, kind: bare.kind, count: bare.kind === "random" ? 1 : null, level: null };
+  if (bare) return { name: bare.name, kind: bare.kind, count: amount(bare), level: null };
   // Bits of the rune icons can land in front of the number, so try each place the name could start.
   const words = text.split(/\s+/);
   for (let i = 1; i < words.length; i++) {
     const hit = closest(words.slice(i).join(" "), other);
     if (!hit) continue;
-    return { name: hit.name, kind: hit.kind, count: null, level: null };
+    return { name: hit.name, kind: hit.kind, count: amount(hit), level: null };
   }
   return null;
 }
@@ -102,7 +104,7 @@ export function readPanel(words) {
   const found = lines.flatMap((l) => {
     const reward = readReward(l.text);
     // "3x" on its own to the left means a word between was missed, so this could be the wrong kind of orb.
-    if (reward?.count === null && lines.some((o) => o.right < l.x && Math.abs(o.y - l.y) < l.bottom - l.y && /^[\dIlO|]{1,3}[xX×]$/.test(o.text))) return [];
+    if (reward && reward.kind !== "gem" && !NUMBERED.test(l.text) && lines.some((o) => o.right < l.x && Math.abs(o.y - l.y) < l.bottom - l.y && /^[\dIlO|]{1,3}[xX×]$/.test(o.text))) return [];
     return reward ? [{ ...reward, listed: reward.kind === "random" || (reward.kind !== "unread" && LISTED.test(l.text)), x: l.x, y: l.y, right: l.right, bottom: l.bottom }] : [];
   });
   // Rewards all end at the window's right edge. If the marked box is a little too big, loot beside the window doesn't.
@@ -118,7 +120,9 @@ export function readBest(readings) {
   const worth = (r) => (r.kind === "unread" ? 0 : r.count ? 2 : 1), rows = [];
   for (const r of readings.flatMap(readPanel)) {
     const i = rows.findIndex((o) => Math.abs((o.y + o.bottom) - (r.y + r.bottom)) < o.bottom - o.y);
-    if (i < 0) rows.push(r); else if (worth(r) > worth(rows[i])) rows[i] = r;
+    if (i < 0) rows.push(r);
+    else if (worth(r) > worth(rows[i])) rows[i] = r;
+    else if (r.count && rows[i].count && r.name === rows[i].name && r.count !== rows[i].count) rows[i] = { ...rows[i], count: null }; // one of them is wrong, and nothing says which
   }
   return rows.sort((a, b) => a.y - b.y);
 }

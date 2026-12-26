@@ -31,6 +31,13 @@ test("a long name doesn't swallow its number", () => {
   assert.deepEqual(read("IX Warding Rune of Disintegration"), [1, "Warding Rune of Disintegration", null]);
   assert.deepEqual(read("lx Farrul's Rune of the Hunt"), [1, "Farrul's Rune of the Hunt", null]);
 });
+test("an amount the game never gives is a misread one", () => {
+  for (const misread of ["8x", "11x", "|1x", "IIX", "IOx", "DIX", "-LIX", "'x"]) assert.deepEqual(read(`${misread} Hedgewitch Assandra's Rune of Wisdom`), [1, "Hedgewitch Assandra's Rune of Wisdom", null], misread);
+  assert.deepEqual(["8x Divine Orb", "11x Chaos Orb", "10x Divine Orb", "3x Perfect Exalted Orb", "2x Perfect Exalted Orb", "6x Armourer's Scrap", "7x Perfect Regal Orb"].map((t) => read(t)[0]), [null, null, 10, 3, null, 6, 3]);
+  const [a, b] = ["1x Divine Orb", "3x Divine Orb"].map((t) => words(t, 410, 50));
+  assert.equal(readBest([a, b])[0].count, null, "two readings that disagree");
+  assert.deepEqual(readPanel([...words("2x Divine Orb", 400, 50), ...words("1x", 230, 100), ...words("Rune of the Hunt", 400, 100)]).map((r) => r.name), ["Divine Orb"], "a word lost from a name that only comes in ones");
+});
 test("of two readings of the picture, the one with more of the amounts counts", () => {
   const poor = [...words("DIX Divine Orb", 410, 50), ...words("2x Chaos Orb", 410, 90)], good = [...words("10x Divine Orb", 410, 50), ...words("2x Chaos Orb", 410, 90)];
   for (const both of [[poor, good], [good, poor], [[], good], [good, []]]) assert.deepEqual(readBest(both).map((r) => r.count), [10, 2]);
@@ -183,6 +190,9 @@ test("currency is priced from the game's own exchange, in the currency most were
   assert.deepEqual(book.prices.get("Orb of Transmutation"), { each: 0.2, as: { unit: "exalted", each: 0.2 }, rough: true }, "a cheap item that a few paid a whole chaos for");
   assert.deepEqual([book.rates.divine, book.rates.chaos], [300, 11]);
   const both = (ex, div) => readHour({ markets: [...markets, market("scrap", ex * 2, "ex", ex), market("scrap", div * 100, "div", div)] }, "L").prices.get("Armourer's Scrap").as;
+  const guide = async (paid) => { const thin = new Market({ league: "L", now: () => now }, async (l, type) => { if (type !== "Currency") throw new Error("no"); return page; }, async () => ({ markets: [...markets, market("scrap", 20, "div", paid)] })); return (await thin.getBook()).prices.get("Armourer's Scrap"); };
+  assert.deepEqual([(await guide(2)).each, (await guide(20)).each], [2.9, 300], "a couple of divine in an hour doesn't outweigh poe.ninja's average, twenty does");
+  assert.ok(!("thin" in (await guide(20))));
   assert.deepEqual([both(9000, 200), both(30000, 200)], [{ unit: "divine", each: 0.01 }, { unit: "exalted", each: 0.5 }]);
   await m.getBook(); assert.equal(asked.length, 2);
   now += 6 * 60_000; await m.getBook(); await m.getBook();
