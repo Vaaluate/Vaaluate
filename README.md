@@ -22,10 +22,12 @@ Needs 64-bit Windows 10 or 11, and the game in English, in windowed or borderles
 
 ## Features
 
-- **Rares:** see the mods and tiers first, then press **Search** if it looks worth it. Click a mod to add or remove it, or type your own numbers.
-- **Search types:** Quick Price for the best mods, Exact for the same base and every mod, Broad for slightly lower rolls.
-- **Listings:** see the ten cheapest and compare them with your item.
-- **Currency prices:** from the game's own Currency Exchange, with 7-day trends and favourites.
+- **Price check:** a price for any item, with the ten cheapest listings and a click to change what it searches for.
+- **Mod scores:** each mod's tier, and how much buyers want it.
+- **Currency prices:** a list of what everything's worth on the Currency Exchange, with 7-day trends and favourites.
+- **Runeshape prices:** what each Expedition reward is worth, right beside it.
+- **Waystone check:** warns you about the mods that are dangerous for your build.
+- **Discord status:** shows your class, level and zone, if you turn it on.
 
 The default keybind is `Ctrl+D`. To change it, or your league and card size, right-click the Vaaluate icon in the system tray and choose **Settings**.
 
