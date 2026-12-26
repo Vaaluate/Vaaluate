@@ -20,7 +20,6 @@ const store = {
   save(limits) { try { localStorage.setItem("limits", JSON.stringify(limits)); } catch { /* the limits are learned again next time */ } },
 };
 const client = new TradeClient(demo ? { league: "Demo", fetch: demoFetch({ divine: demo.price || 3 }) } : { league: settings.league, fetch: throughApp, store });
-let asPlayer = false; // whether the last search ran in the browser, for the player's own account
 const market = new Market(client, async (league, type) => {
   const r = await invoke("market_request", { league, kind: type, agent: client.userAgent });
   if (r.status !== 200) throw new Error(`poe.ninja answered ${r.status}`);
@@ -48,7 +47,6 @@ ui.setUpdate(newer);
 /** The trade site doesn't answer web pages from elsewhere, so requests go through the app. */
 async function throughApp(url, { body, headers }) {
   const r = await invoke("trade_request", { path: url.slice(client.host.length), body: body ?? null, agent: headers["User-Agent"] });
-  if (r.account !== asPlayer && /\/(search|exchange)\//.test(url)) { asPlayer = r.account; checker.mostLines = undefined; } // how long a search may be depends on it
   return { status: r.status, ok: r.status >= 200 && r.status < 300, headers: new Headers(r.headers), json: async () => JSON.parse(r.body) };
 }
 

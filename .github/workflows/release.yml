@@ -1,8 +1,13 @@
-# Builds Vaaluate and publishes it as a release. It only runs when someone starts it by hand, from the Actions tab.
+# Runs only when someone starts it by hand, from the Actions tab. The first run builds the files, so they can be tried and scanned.
+# A second run with the first one's number publishes those same files.
 name: Publish release
 
 on:
   workflow_dispatch:
+    inputs:
+      build:
+        description: The number of the run whose files to publish. Leave it empty to build them.
+        default: ""
 
 permissions: {}
 
@@ -10,7 +15,7 @@ concurrency: release
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.build == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -32,38 +37,78 @@ jobs:
       - name: Get the build tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy --no-install-recommends gcc-mingw-w64-x86-64 nsis zip
+          sudo apt-get install -qy --no-install-recommends gcc-mingw-w64-x86-64 zip
           rustup toolchain install 1.97.0 --profile minimal --target x86_64-pc-windows-gnu
           rustup default 1.97.0
       - name: Build
         run: sh scripts/build-windows.sh "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release
-          path: |
-            ${{ runner.temp }}/out/Vaaluate-Setup.exe
-            ${{ runner.temp }}/out/vaaluate-windows.zip
+          name: app
+          path: ${{ runner.temp }}/out
           if-no-files-found: error
           retention-days: 1
 
-  publish:
+  installer:
     needs: build
+    runs-on: windows-2025 # Inno Setup only runs on Windows
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: out
+      - name: Make the installer
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $inno = "$env:RUNNER_TEMP\inno"
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe -OutFile "$inno.exe"
+          if ((Get-FileHash "$inno.exe").Hash -ne '8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0') { throw 'This is not the Inno Setup we use.' }
+          Start-Process "$inno.exe" "/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NOICONS /DIR=`"$inno`"" -Wait
+          & "$inno\ISCC.exe" /Q "/DVersion=$env:VERSION" "/DFiles=$PWD\out\Vaaluate" "/DOut=$PWD\out" scripts\installer\vaaluate.iss
+          if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            out/Vaaluate-Setup.exe
+            out/vaaluate-windows.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.build != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write # to add the release. This job only hands over the two files
+      actions: read # to fetch them from the earlier run
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
           path: files
+          run-id: ${{ inputs.build }}
+          github-token: ${{ github.token }}
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.build.outputs.version }}
+          BUILD: ${{ inputs.build }}
         run: |
+          echo "$BUILD" | grep -Eqx '[0-9]+'
+          commit=$(gh api "repos/$GH_REPO/actions/runs/$BUILD" --jq 'select(.head_branch == "main" and .conclusion == "success") | .head_sha')
+          test -n "$commit"
+          VERSION=$(gh api "repos/$GH_REPO/contents/src-tauri/tauri.conf.json?ref=$commit" -H "Accept: application/vnd.github.raw" | jq -r .version)
+          echo "$VERSION" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'
           test -s files/Vaaluate-Setup.exe
           test -s files/vaaluate-windows.zip
           # A version that is already out makes this fail, so a release is never replaced.
-          gh release create "v$VERSION" files/Vaaluate-Setup.exe files/vaaluate-windows.zip --target "$GITHUB_SHA" --title "Vaaluate $VERSION" --notes "" --latest
+          gh release create "v$VERSION" files/Vaaluate-Setup.exe files/vaaluate-windows.zip --target "$commit" --title "Vaaluate $VERSION" --notes "" --latest

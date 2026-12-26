@@ -100,7 +100,6 @@ export class TradeClient {
 
     let data;
     try { data = await res.json(); } catch { throw new TradeError("bad_reply", "The trade site isn't working right now. Try again in a few minutes."); }
-    // Players who are signed in are allowed more. That is what the optional browser extension is for.
     if (/too complex/i.test(data?.error?.message ?? "")) throw new TradeError("too_complex", "That's too many lines for the trade site. Click one or two to leave them out.");
     if (!data || typeof data !== "object") throw new TradeError("bad_reply", "The trade site isn't working right now. Try again in a few minutes.");
     if (data.error || !res.ok) throw new TradeError("refused", data.error?.message ?? (res.status >= 500 ? "The trade site isn't working right now. Try again in a few minutes." : "The trade site turned this search down."));

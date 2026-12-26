@@ -1,5 +1,5 @@
 //! The player's choices: the Settings window, the file they are kept in, starting with Windows, and looking for updates.
-use crate::{game, hotkeys::Hotkey, link::{Known, Link}, shown, App, League};
+use crate::{game, hotkeys::Hotkey, shown, App, League};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{fs, path::Path, process::Command, thread, time::{Duration, Instant}};
@@ -31,8 +31,6 @@ pub struct Settings {
     pub rune_area: Option<RuneArea>,
     pub open_on_startup: bool,
     pub check_updates: bool,
-    /// Runs searches in the player's browser, where they may be signed in. Needs the extension.
-    pub browser_search: bool,
     /// Shows the class, level and zone in Discord, from the game's log.
     pub discord: bool,
     /// Writes a line about each trade request, to find out why the site paused one. Off unless it is being looked into.
@@ -42,7 +40,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             league: "Conquerors of Wraeclast".into(), hotkey: "Ctrl+D".into(), rewards_hotkey: "Ctrl+Shift+D".into(), waystone_hotkey: "Ctrl+Shift+W".into(), roll_margin: 10, card_size: "normal".into(), rune_area: None,
-            open_on_startup: false, check_updates: true, browser_search: false, discord: false, trade_log: false,
+            open_on_startup: false, check_updates: true, discord: false, trade_log: false,
         }
     }
 }
@@ -115,14 +113,12 @@ pub struct Info {
     just_updated: bool,
     /// Vaaluate has only just been put on this computer, so the player may not know what to press.
     first_run: bool,
-    browser: Known,
 }
 #[tauri::command]
-pub async fn settings_info(app: AppHandle, state: State<'_, App>, link: State<'_, Link>) -> Result<Info, ()> {
-    let browser = link.known().await;
+pub async fn settings_info(app: AppHandle, state: State<'_, App>) -> Result<Info, ()> {
     let now = state.settings.lock().unwrap().clone();
     Ok(Info {
-        browser, keys: now.keys().map(shown), default_keys: now.keys() == Settings::default().keys(),
+        keys: now.keys().map(shown), default_keys: now.keys() == Settings::default().keys(),
         settings: now, leagues: state.leagues.lock().unwrap().clone(), version: app.package_info().version.to_string(),
         update: state.update.lock().unwrap().clone(), installed: installed(), just_updated: std::env::args().any(|a| a == UPDATED), first_run: state.first_run,
     })
@@ -131,7 +127,7 @@ pub async fn settings_info(app: AppHandle, state: State<'_, App>, link: State<'_
 /// One changed setting. The reply says in plain words why a value was refused.
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Change { League(String), Hotkey(String), RewardsHotkey(String), WaystoneHotkey(String), OpenOnStartup(bool), CheckUpdates(bool), BrowserSearch(bool), Discord(bool), TradeLog(bool), RollMargin(u8), CardSize(String), ForgetRuneArea, ResetHotkeys }
+pub enum Change { League(String), Hotkey(String), RewardsHotkey(String), WaystoneHotkey(String), OpenOnStartup(bool), CheckUpdates(bool), Discord(bool), TradeLog(bool), RollMargin(u8), CardSize(String), ForgetRuneArea, ResetHotkeys }
 
 #[tauri::command]
 pub fn change_settings(app: AppHandle, state: State<App>, change: Change) -> Result<(), String> {
@@ -149,11 +145,6 @@ pub fn change_settings(app: AppHandle, state: State<App>, change: Change) -> Res
             save(&state, |s| s.check_updates = on);
             if on { tauri::async_runtime::spawn(check_updates(app.clone())); } else { *state.update.lock().unwrap() = None; }
         }
-        Change::BrowserSearch(on) => {
-            if !let_browsers_connect(on) && on { return Err("Windows didn't allow connecting the browser.".into()); }
-            save(&state, |s| s.browser_search = on);
-            app.state::<Link>().turn(&app, on);
-        }
         Change::TradeLog(on) => { save(&state, |s| s.trade_log = on); if !on { crate::clear_log(); } }
         Change::Discord(on) => save(&state, |s| s.discord = on),
         Change::RollMargin(m) => save(&state, |s| s.roll_margin = m),
@@ -163,18 +154,6 @@ pub fn change_settings(app: AppHandle, state: State<App>, change: Change) -> Res
     }
     let _ = app.emit("settings", ());
     Ok(())
-}
-
-/// Lets the extension, and no other, start `vaaluate-link`, or takes that away again.
-pub fn let_browsers_connect(on: bool) -> bool {
-    let file = std::env::current_exe().ok().map(|exe| exe.with_file_name("browser-link.json"));
-    game::register_browser_link(ID, file.filter(|_| on).as_deref())
-}
-/// Opens the folder the player loads into their browser.
-#[tauri::command]
-pub fn show_extension(app: AppHandle) -> Result<(), String> {
-    let folder = std::env::current_exe().ok().map(|exe| exe.with_file_name("browser-extension")).filter(|f| f.is_dir()).ok_or("The extension's folder is missing. Install Vaaluate again.")?;
-    app.opener().open_path(folder.to_string_lossy(), None::<&str>).map_err(|_| "Couldn't open the folder.".into())
 }
 
 /// The startup entry holds the program's full path, so it is written again in case the folder has moved. With the setting off,
@@ -240,7 +219,7 @@ pub fn clear_update() -> std::path::PathBuf {
     folder
 }
 /// The installer leaves its uninstaller beside the program. The zip has none.
-fn installed() -> bool { std::env::current_exe().is_ok_and(|exe| exe.with_file_name("Uninstall.exe").exists()) }
+fn installed() -> bool { std::env::current_exe().is_ok_and(|exe| ["Uninstall.exe", "unins000.exe"].iter().any(|name| exe.with_file_name(name).exists())) }
 
 /// Downloads the installer, checks it arrived whole, then hands over to it. It closes Vaaluate, replaces it and starts it again.
 /// Runs only when the player presses the update button. Copies from the zip get the download page instead.
@@ -261,7 +240,7 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
     fs::create_dir_all(&folder).and_then(|()| fs::write(&program, &bytes)).map_err(|_| "Couldn't save the update.")?;
     #[cfg(unix)] // for testing
     let _ = fs::set_permissions(&program, std::os::unix::fs::PermissionsExt::from_mode(0o755));
-    Command::new(&program).args(["/S", "/UPDATE"]).spawn().map_err(|_| "Couldn't start the update.")?;
+    Command::new(&program).args(["/S", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/UPDATE"]).spawn().map_err(|_| "Couldn't start the update.")?;
     app.exit(0);
     Ok(())
 }

@@ -43,14 +43,3 @@ input[role="switch"]::after { content: ""; position: absolute; left: 4px; top: 4
 input[role="switch"]:checked { background: var(--accent); border-color: var(--accent); }
 input[role="switch"]:checked::after { left: 24px; background: #ffffff; }
 input:disabled { opacity: 0.4; cursor: default; }
-#browser { margin-top: 6px; font-size: 15px; line-height: 19px; color: var(--dim); }
-#browser-now { color: #ffffff; font-weight: 700; }
-#browser-now p { position: relative; padding-left: 18px; }
-#browser-now p::before { content: ""; position: absolute; left: 1px; top: 6px; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #919191; }
-#browser-now .yes::before { background: #62c98d; border-color: #62c98d; }
-#browser-now .no::before { background: #ff5a78; border-color: #ff5a78; }
-#browser ol { margin: 6px 0 8px; padding-left: 20px; display: grid; gap: 5px; }
-#browser b { color: #ffffff; }
-main #folder { min-height: 0; padding: 0; background: none; border: 0; color: #ffffff; text-decoration: underline; }
-main #folder:hover { color: var(--accent); }
-.warn { margin-top: 6px; padding-left: 10px; border-left: 3px solid var(--accent); color: #e8e8e8; }

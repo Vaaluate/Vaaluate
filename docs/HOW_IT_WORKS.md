@@ -69,17 +69,15 @@ If you check the same item again within ten minutes, it uses the first answer. I
 
 ## Why it's small
 
-The installer is about 3 MB, because the card is drawn with WebView2, which already comes with Windows 11.
+The installer is about 7 MB, and more than half of that is the setup program itself. Vaaluate is small because the card is drawn with WebView2, which already comes with Windows 11.
 
 WebView2 is also what uses most of the memory. So Vaaluate only starts it when the game or Settings is open, tells it to use less when you haven't checked anything for 30 seconds, and closes it a minute after you quit. Then it's just the icon in the system tray.
 
-## Discord and your browser
+## Discord
 
-Both of these are off unless you turn them on.
+This is off unless you turn it on.
 
 Discord status follows the game's log to find your class, level and zone, and passes those to Discord on your PC. It ignores your chat, and it never sends any names.
-
-If you search through your browser, a small extension does the searching there, so the trade site knows you're signed in. Your login stays in the browser.
 
 ## The code
 
@@ -88,7 +86,6 @@ If you search through your browser, a small extension does the searching there, 
 | `src/core` | Reads items, picks the search and works out prices |
 | `src/app` | The card, the price list, the waystone screen and Settings |
 | `src-tauri` | The Windows program: keys, tray, overlay and updates |
-| `extension` | The optional browser extension |
 | `src/data` | Items, mods, tiers and runes, made by the `build-` scripts in `scripts` |
 
 ## Building and testing
@@ -100,8 +97,8 @@ The tests need Node 22 and nothing else:
 
 The second one shows what it would search for, without sending anything.
 
-To build the installer on Linux, you need Rust with the `x86_64-pc-windows-gnu` target, mingw-w64, NSIS, Python 3 and zip:
+To build the installer on Linux, you need Rust with the `x86_64-pc-windows-gnu` target, mingw-w64, Python 3 and zip. The setup program also needs Wine with [Inno Setup](https://jrsoftware.org/isinfo.php) 7.1.1 in it. Without `ISCC` you get only the zip:
 
-    sh scripts/build-windows.sh OUT_FOLDER
+    ISCC='C:\Inno Setup\ISCC.exe' sh scripts/build-windows.sh OUT_FOLDER
 
 `Vaaluate.exe --demo` shows the card with made-up prices, without the game.

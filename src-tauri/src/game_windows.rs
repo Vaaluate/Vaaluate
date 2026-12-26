@@ -5,7 +5,7 @@ use windows_sys::Win32::{
     Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, HANDLE, HWND, POINT, RECT},
     Graphics::Gdi::{BitBlt, ClientToScreen, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GdiFlush, GetDC, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, SRCCOPY},
     Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY},
-    System::{DataExchange::GetClipboardSequenceNumber, Registry::{RegDeleteKeyValueW, RegDeleteTreeW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ}, Threading::{GetCurrentProcess, GetCurrentProcessId, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION}},
+    System::{DataExchange::GetClipboardSequenceNumber, Registry::{RegDeleteKeyValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ}, Threading::{GetCurrentProcess, GetCurrentProcessId, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION}},
     UI::{
         Input::KeyboardAndMouse::{
             GetAsyncKeyState, GetKeyNameTextW, GetKeyboardLayout, MapVirtualKeyExW, MapVirtualKeyW, RegisterHotKey, SendInput, UnregisterHotKey, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
@@ -304,18 +304,6 @@ pub fn run_at_sign_in(id: &str, arg: Option<&str>) -> Result<(), String> {
     if code == 0 { Ok(()) } else { Err("Windows didn't allow changing the startup list.".into()) }
 }
 
-/// Tells each browser which file describes `vaaluate-link`, for this player only, or removes that when there is none.
-pub fn register_browser_link(id: &str, file: Option<&std::path::Path>) -> bool {
-    [r"Google\Chrome", r"Microsoft\Edge", r"BraveSoftware\Brave-Browser", "Vivaldi", "Chromium"].iter().all(|browser| {
-        let key = wide(&format!(r"Software\{browser}\NativeMessagingHosts\{id}"));
-        let code = match file {
-            Some(file) => { let path = wide(&file.display().to_string()); unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), null(), REG_SZ, path.as_ptr().cast(), path.len() as u32 * 2) } }
-            None => match unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, key.as_ptr()) } { ERROR_FILE_NOT_FOUND => 0, code => code },
-        };
-        code == 0
-    })
-}
-
 /// Such as "Windows 11 (26100)". Windows 11 still calls itself version 10, so the build number tells them apart.
 pub fn system() -> String {
     let build = windows_version::OsVersion::current().build;
@@ -332,13 +320,6 @@ mod tests {
     use super::*;
     use std::time::Instant;
     use windows_sys::Win32::{System::Threading::GetCurrentThreadId, UI::WindowsAndMessaging::PostThreadMessageW};
-    #[test]
-    fn browsers_are_told_about_the_link_and_it_can_be_taken_back() {
-        let id = "app.vaaluate.test";
-        assert!(register_browser_link(id, Some(std::path::Path::new(r"C:\Vaaluate\browser-link.json"))));
-        assert!(register_browser_link(id, None));
-        assert!(register_browser_link(id, None), "removing it twice is fine");
-    }
     /// Run under the name PathOfExileSteam.exe, the same test checks that the game is found.
     #[test]
     fn other_windows_with_the_games_title_are_left_alone() {

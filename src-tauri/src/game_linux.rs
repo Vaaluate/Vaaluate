@@ -55,7 +55,6 @@ pub fn read_words(pixels: &[u8], area: &Area) -> Result<Vec<crate::Word>, String
 }
 
 pub fn run_at_sign_in(_id: &str, _arg: Option<&str>) -> Result<(), String> { Ok(()) }
-pub fn register_browser_link(_id: &str, _file: Option<&std::path::Path>) -> bool { true }
 pub fn system() -> String { "Linux (testing)".into() }
 pub fn config_dir() -> Option<std::path::PathBuf> { Some(std::path::Path::new(&std::env::var_os("HOME")?).join(".config")) }
 

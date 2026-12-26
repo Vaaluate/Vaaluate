@@ -1,7 +1,0 @@
-{
-  "name": "app.vaaluate",
-  "description": "Passes trade searches from Vaaluate to its browser extension",
-  "path": "vaaluate-link.exe",
-  "type": "stdio",
-  "allowed_origins": ["chrome-extension://glamcdiidpgeplelbhjebaehjbaninki/"]
-}

@@ -1,18 +1,9 @@
-# `link` is the helper the browser starts.
-[workspace]
-members = ["link"]
-default-members = [".", "link"]
-
-[workspace.package]
-version = "0.4.24"
-
 [package]
 name = "vaaluate"
-version.workspace = true
+version = "0.4.25"
 description = "Open source lightweight price checker for Path of Exile 2"
 edition = "2021"
 license = "MIT"
-default-run = "vaaluate"
 
 [build-dependencies]
 tauri-build = "2"
@@ -26,7 +17,7 @@ sha2 = "0.11"
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
-tokio = { version = "1", features = ["io-util", "net", "sync", "time"] }
+tokio = { version = "1", features = ["io-util", "net", "time"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams"] }

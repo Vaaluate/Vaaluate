@@ -7,8 +7,6 @@
 mod game;
 mod clipboard;
 mod hotkeys;
-mod link;
-mod pipe;
 mod presence;
 mod settings;
 
@@ -89,13 +87,11 @@ fn main() {
     builder
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![boot, trade_request, market_request, exchange_request, set_leagues, set_rune_area, open_trade, open_page, dismiss, show_settings,
-            settings::settings_info, settings::change_settings, settings::check_updates, settings::install_update, settings::send_feedback, settings::show_extension])
+            settings::settings_info, settings::change_settings, settings::check_updates, settings::install_update, settings::send_feedback])
         .setup(move |app| {
             let file = app.path().app_config_dir()?.join("settings.json");
             let first_run = !file.exists();
             let settings = settings::read(&file);
-            let through_browser = settings.browser_search && demo.is_none();
-            app.manage(link::Link::default());
             app.manage(App {
                 settings: Mutex::new(settings), file, leagues: Mutex::default(), overlay: Mutex::new(Overlay { hidden: Some(Instant::now()), ..Overlay::default() }), update: Mutex::default(), looked: Mutex::default(), copying: Mutex::default(), deaf: AtomicBool::new(false), first_run,
                 http: reqwest::Client::builder().timeout(Duration::from_secs(15)).https_only(!cfg!(debug_assertions)).build()?, demo: demo.clone(),
@@ -104,7 +100,6 @@ fn main() {
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("app/ui/index.html".into())).title("Vaaluate (made-up prices)").inner_size(840.0, 800.0).build()?;
                 return Ok(());
             }
-            if through_browser { settings::let_browsers_connect(true); app.state::<link::Link>().turn(app.handle(), true); }
             let menu = Menu::with_items(app, &[&MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?, &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?])?;
             TrayIconBuilder::with_id("tray").icon(tauri::include_image!("icons/tray.png")).tooltip("Vaaluate").menu(&menu).show_menu_on_left_click(false)
                 .on_menu_event(|app, event| pick(app, event.id().as_ref()))
@@ -369,20 +364,13 @@ struct Reply {
     status: u16,
     headers: HashMap<String, String>,
     body: String,
-    /// Answered in the browser, for the player's own account.
-    account: bool,
 }
 /// The card can reach the trade site's own API and nothing else.
 #[tauri::command]
-async fn trade_request(state: State<'_, App>, link: State<'_, link::Link>, path: String, body: Option<String>, agent: String) -> Result<Reply, String> {
+async fn trade_request(state: State<'_, App>, path: String, body: Option<String>, agent: String) -> Result<Reply, String> {
     let url = trade_url(&site(), &path).ok_or("not a trade site address")?;
-    let (through_browser, log) = { let s = state.settings.lock().unwrap(); (s.browser_search, s.trade_log) };
+    let log = state.settings.lock().unwrap().trade_log;
     let note = |by: &str, reply: Option<&Reply>| if log { note(&path, by, reply) };
-    if through_browser {
-        let reply = link.ask(&path, body.as_deref()).await;
-        note("browser", reply.as_ref());
-        if let Some(reply) = reply { return Ok(reply); }
-    }
     let request = match body {
         Some(b) => state.http.post(url).header("Content-Type", "application/json").body(b),
         None => state.http.get(url),
@@ -419,7 +407,7 @@ async fn into_reply(reply: reqwest::Response) -> Result<Reply, String> {
     let headers = reply.headers().iter()
         .filter(|(k, _)| k.as_str().starts_with("x-rate-limit") || ["retry-after", "server", "cf-mitigated"].contains(&k.as_str()))
         .filter_map(|(k, v)| Some((k.to_string(), v.to_str().ok()?.to_string()))).collect();
-    Ok(Reply { status, headers, body: reply.text().await.map_err(|e| e.to_string())?, account: false })
+    Ok(Reply { status, headers, body: reply.text().await.map_err(|e| e.to_string())? })
 }
 /// Market averages for one kind of item, from poe.ninja.
 #[tauri::command]

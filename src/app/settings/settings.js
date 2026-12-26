@@ -33,19 +33,8 @@ async function draw() {
   $("area").hidden = !!s.rune_area;
   $("forget").hidden = !s.rune_area;
   $("update").textContent = update ? `Version ${update.version} is out.` : info.just_updated ? `Updated to version ${info.version}.` : "";
-  drawBrowser(info);
   $("check").textContent = !update ? "Check for updates" : info.installed ? `Update to ${update.version}` : "Open the download page";
   $("check").classList.toggle("go", !!update);
-}
-/** Two lines: whether the extension is there, and whether the trade site answered it as a signed-in player. */
-function drawBrowser({ settings, browser: b }) {
-  $("browser").hidden = !settings.browser_search; $("browser-steps").hidden = b.connected;
-  const say = (id, state, text) => { $(id).className = state; if ($(id).textContent !== text) $(id).textContent = text; };
-  say("browser-link", b.connected ? "yes" : "no", b.connected ? "Browser connected" : "Browser not connected yet");
-  $("browser-account").hidden = !b.connected;
-  if (b.refused) say("browser-account", "no", "The trade site turned the browser away, so searches go out the usual way.");
-  else if (b.account == null) say("browser-account", "", "Price-check any item once to see whether you're signed in.");
-  else say("browser-account", b.account ? "yes" : "no", b.account ? "Signed in to the trade site" : "Not signed in. Sign in at pathofexile.com in that browser.");
 }
 async function change(what) {
   $("problem").hidden = true;
@@ -103,11 +92,8 @@ $("check").onclick = async () => {
   $("check").textContent = "Checking";
   try { const found = await invoke("check_updates"); await draw(); if (!found) $("update").textContent = "You have the newest version."; } catch (e) { problem(e); draw(); }
 };
-$("folder").onclick = async () => { try { await invoke("show_extension"); } catch (e) { problem(e); } };
 $("report").onclick = () => invoke("send_feedback");
 addEventListener("contextmenu", (e) => e.preventDefault());
 await listen("settings", draw);
 await draw();
 openTab(tabs[0]);
-addEventListener("focus", draw); // the browser may have opened or closed meanwhile
-setInterval(async () => { if (info?.settings.browser_search) drawBrowser(await invoke("settings_info")); }, 2000); // or connect while this window is open
