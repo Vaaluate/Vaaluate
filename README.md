@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/pictures/banner.webp" alt="Vaaluate"></p>
 
-<p align="center"><a href="https://github.com/Vaaluate/Vaaluate/releases/latest"><img src="docs/pictures/badges/version.svg" alt="Version"></a> <img src="docs/pictures/badges/windows.svg" alt="Windows 10 and 11"> <a href="LICENSE"><img src="docs/pictures/badges/licence.svg" alt="MIT licence"></a></p>
+<p align="center"><a href="https://github.com/Vaaluate/Vaaluate/releases/latest"><img src="docs/pictures/badges/version.svg" alt="Version"></a> <img src="docs/pictures/badges/windows.svg" alt="Windows 10 and 11"> <a href="LICENSE"><img src="docs/pictures/badges/licence.svg" alt="MIT license"></a></p>
 
 <p align="center"><b>Open source lightweight price checker for Path of Exile 2</b></p>
 
@@ -54,8 +54,8 @@ Hover over a waystone and press `Ctrl+Shift+W`. Click any mod that's dangerous f
 
 Send feedback [here](https://github.com/Vaaluate/Vaaluate/issues/new?template=feedback.yml) or in Settings. If a price looks wrong, include the item's text: hover over it in game and press `Ctrl+C`.
 
-## Licence
+## License
 
-Free and open source under the [MIT licence](LICENSE). Credits are in [THIRD_PARTY_NOTICES.txt](docs/THIRD_PARTY_NOTICES.txt). Item pictures belong to Grinding Gear Games.
+Free and open source under the [MIT license](LICENSE). Credits are in [THIRD_PARTY_NOTICES.txt](docs/THIRD_PARTY_NOTICES.txt). Item pictures belong to Grinding Gear Games.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
