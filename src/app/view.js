@@ -97,7 +97,7 @@ export function withChoices(plan, lines, base = !!plan.type) {
 }
 
 // The order of an item in the game. The first two blocks are its own numbers and what it needs.
-const BLOCKS = ["numbers", "needs", "enchant", "rune", "skill", "implicit", "mods", "totals"];
+const BLOCKS = ["numbers", "needs", "enchant", "rune", "skill", "implicit", "mods", "empty", "totals"];
 const NEEDS = ["ilvl", "sockets"];
 const blockOf = (f) => (NEEDS.includes(f.id) ? "needs" : f.block ?? "numbers");
 // Which search line each of the game's own numbers belongs to.

@@ -102,7 +102,7 @@ header { padding: 4px 6px 0; text-align: center; font: 400 17px/23px "Alegreya S
 :is(.above, .below) { --up: 0px; --down: 0px; mask-image: linear-gradient(transparent, #000 var(--up), #000 calc(100% - var(--down)), transparent); }
 .above { --up: 30px !important; }
 .below { --down: 30px !important; }
-.line[data-block="totals"] { --mod: #a5a298; }
+.line:is([data-block="empty"], [data-block="totals"]) { --mod: #a5a298; }
 .text { grid-column: 2; grid-row: 1; text-align: center; font: 500 16px/20px "Alegreya Sans SC", sans-serif; font-variant-numeric: lining-nums; }
 .line .text > span:not(.from), .mod .text > span:not(.from) { display: inline-block; padding: 0 5px 1px; }
 #mod-lines .text > span:not(.from), .mod .text > span:not(.from) { display: inline; box-decoration-break: clone; } /* the grey bar is as long as each row of the text */

@@ -57,6 +57,8 @@ const FEEDS = {
 const WAYSTONE = [["iir", "Item Rarity", 87], ["pack", "Pack Size", 51], ["monsters", "Monster Rarity", 85], ["effect", "Monster Effectiveness", 86]];
 const MUCH = 0.4; // from this much of the most, it is part of the price
 const USES = /\buses? remaining$/, USES_LEFT = "pseudo.pseudo_number_of_uses_remaining";
+const GEAR = ["armour", "weapon", "caster", "jewellery", "jewel"];
+const WORTH_CRAFTING = 75; // two mods this good, such as a wanted one at tier 2, and buyers pay for the room beside them
 /** The name an item goes by on the game's exchange and poe.ninja. */
 export const marketName = (item) => (item.group === "uncut" ? `${item.base} (Level ${item.gemLevel})` : item.group === "currency" ? item.base : item.name);
 
@@ -111,7 +113,7 @@ function build(item, o) {
   plan.mode = o.mode;
   if (o.mode === "broad") plan.margin = Math.round(o.tolerance * 100);
   if (plan.kind === "search" && item.identified && !["gem", "uncut"].includes(item.group)) socketed(plan, item, o);
-  if (plan.kind === "search" && item.identified) plan.own = !plan.name && ["Magic", "Rare"].includes(item.rarity) && ["armour", "weapon", "caster", "jewellery", "jewel"].includes(item.group); // gear with rolled mods
+  if (plan.kind === "search" && item.identified) plan.own = !plan.name && ["Magic", "Rare"].includes(item.rarity) && GEAR.includes(item.group); // gear with rolled mods
   if (o.mode === "exact") exactly(plan, item);
   if (plan.kind === "search" && !plan.name && item.category && !["waystone", "tablet", "gem", "uncut"].includes(item.group)) plan.base = { name: item.base, category: item.category };
   return plan;
@@ -123,7 +125,7 @@ export function onlyBase(plan, on) { return plan.base ? { ...plan, type: on ? pl
 /** The same base with every line the item has, at least as good. Totals and lines that only feed the item's own numbers would say the same twice. */
 function exactly(plan, item) {
   if (!plan.name) plan.type = item.base;
-  for (const f of plan.filters) if (f.block && f.block !== "enchant" && f.block !== "rune" && !f.fixed) f.on = f.block !== "totals" && f.counted !== "number";
+  for (const f of plan.filters) if (f.block && f.block !== "enchant" && f.block !== "rune" && !f.fixed) f.on = f.block === "empty" ? f.on : f.block !== "totals" && f.counted !== "number";
 }
 
 function quickSearch(item, o) {
@@ -296,6 +298,7 @@ function quickSearch(item, o) {
   if (settled) enchants(plan, item, o, lines, ranks);
   const first = plan.filters.find((f) => f.block !== "totals"); // something has to be searched for, but the app never picks a total
   if (first && !plan.filters.some((f) => f.on)) first.on = true;
+  empty(plan, item, lines.filter((m) => EXPLICIT_TYPES.includes(m.type) && score(m) >= WORTH_CRAFTING).length > 1);
   return plan;
 }
 
@@ -324,6 +327,16 @@ function states(plan, item) {
 function atTwenty({ quality: q, corrupted, mirrored, sanctified, props: { pdps, dps } }) {
   const all = q < 20 && !corrupted && !mirrored && !sanctified ? 120 / (100 + q) : 1;
   return { all, pdps: all, dps: dps ? 1 + ((pdps ?? 0) * (all - 1)) / dps : 1 };
+}
+
+/** Room for more mods, on a rare that can still be crafted on. Only the longer text the game copies says which mods are prefixes. Last, so that a search that finds too little drops it first. */
+function empty(plan, item, on) {
+  const { prefix, suffix } = item.affixes, most = item.group === "jewel" ? 2 : 3;
+  if (!GEAR.includes(item.group) || item.rarity !== "Rare" || item.corrupted || item.mirrored || item.sanctified || !(prefix + suffix) || /unrevealed/i.test(item.text)) return;
+  for (const [kind, has, name] of [["prefix", prefix, "Prefix"], ["suffix", suffix, "Suffix"]]) {
+    const more = item.mods.filter((m) => m.ref === `# ${name} Modifier allowed`).reduce((n, m) => n + m.value, 0), free = most + more - has; // some rings and amulets change how many they can have
+    if (free > 0) add(plan, { id: `empty_${kind}`, stat: [`pseudo.pseudo_number_of_empty_${kind}_mods`], label: `${free} Empty ${name}${free > 1 ? "es" : ""}`, value: free, min: free, block: "empty", on, priority: 1 });
+  }
 }
 
 /** A used tablet sells for less, so how many uses are left always counts, on top of the usual few. */
@@ -533,7 +546,7 @@ export function toQuery(plan) {
   return { query, sort: { price: "asc" } };
 }
 
-const STEPS = new Set(["ilvl", "gem_level", "unidentified_tier"]); // a little lower means nothing for these
+const STEPS = new Set(["ilvl", "gem_level", "unidentified_tier", "empty_prefix", "empty_suffix"]); // a little lower means nothing for these
 
 /**
  * Lowers what a Quick Price search asks for: first to the bottom of each mod's own tier, then to the player's margin.

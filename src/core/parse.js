@@ -33,7 +33,7 @@ export function parseItem(text) {
     itemClass: null, rarity: null, name: null, base: null, group: "other", category: null, tradeTag: null,
     itemLevel: null, quality: 0, props: {}, sockets: 0, stack: null, gemLevel: null, tier: null,
     corrupted: false, twiceCorrupted: false, mirrored: false, sanctified: false, fractured: false, identified: true,
-    facts: [], mods: [], unknown: [], text,
+    affixes: { prefix: 0, suffix: 0 }, facts: [], mods: [], unknown: [], text,
   };
   const names = [];
   for (const line of sections.shift()) {
@@ -132,7 +132,7 @@ function readMods(item, lines, detailed) {
   let head = null;
   for (let i = 0; i < lines.length; i++) {
     const h = /^\{ (.+) \}$/.exec(lines[i]);
-    if (h) { head = readHeader(h[1]); continue; }
+    if (h) { head = readHeader(h[1]); if (head.affix) item.affixes[head.affix]++; continue; } // a mod with two lines takes up one place
     if (/^\(.*\)$/.test(lines[i])) continue; // reminder text
     if (/^(Corrupted|Twice Corrupted|Mirrored|Sanctified|Fractured Item|Unidentified.*)$/.test(lines[i])) continue;
 

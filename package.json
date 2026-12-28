@@ -1,7 +1,7 @@
 {
   "name": "vaaluate",
   "description": "Open source lightweight price checker for Path of Exile 2",
-  "version": "0.4.26",
+  "version": "0.4.27",
   "license": "MIT",
   "private": true,
   "type": "module",

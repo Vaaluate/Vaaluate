@@ -8,7 +8,7 @@ const mod = (kind) => (tier, text, name = "x", how = "") => `{ ${how}${kind} Mod
 const P = mod("Prefix"), S = mod("Suffix");
 const item = (cls, base, mods, { props = "", implicit = "", end = "" } = {}) => parseItem(`Item Class: ${cls}\nRarity: Rare\nTest Piece\n${base}\n--------\n${props ? `${props}\n--------\n` : ""}Item Level: 82\n--------\n${implicit ? `{ Implicit Modifier }\n${implicit} (implicit)\n--------\n` : ""}${mods.join("\n")}\n${end}`);
 const plan = (...a) => planSearch(item(...a));
-const on = (p) => p.filters.filter((f) => f.on).map((f) => f.label);
+const on = (p) => p.filters.filter((f) => f.on && f.block !== "empty").map((f) => f.label);
 const scores = (p) => Object.fromEntries(p.filters.filter((f) => f.rank !== undefined).map((f) => [f.label, f.rank]));
 
 test("the same mod is worth more on one kind of item than on another", () => {

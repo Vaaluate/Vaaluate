@@ -9,7 +9,7 @@ import { PriceChecker } from "../src/core/check.js";
 import { estimate, formatPrice } from "../src/core/estimate.js";
 
 const sample = (n) => readFileSync(new URL(`./items/${n}.txt`, import.meta.url), "utf8");
-const on = (plan) => plan.filters.filter((f) => f.on).map((f) => f.label);
+const on = (plan) => plan.filters.filter((f) => f.on && f.block !== "empty").map((f) => f.label);
 const plan = (n) => planSearch(parseItem(sample(n)));
 
 test("every sample item parses and produces a plan", () => {
@@ -54,7 +54,7 @@ test("life, attributes and resistances are searched as themselves", () => {
   const mod = (tier, text) => `{ Suffix Modifier "x" (Tier: ${tier}) }\n${text}\n`;
   const three = ring(mod(1, "+45(41-45)% to Fire Resistance") + mod(2, "+38(36-40)% to Cold Resistance") + mod(7, "+8(6-10)% to Lightning Resistance"));
   assert.deepEqual(on(three), ["+45% to Fire Resistance", "+38% to Cold Resistance"], "a weak one isn't worth narrowing the search for");
-  const ids = (p) => toQuery(p).query.stats.flatMap((s) => s.filters.map((f) => f.id));
+  const ids = (p) => toQuery(p).query.stats.flatMap((s) => s.filters.map((f) => f.id)).filter((id) => !id.includes("empty"));
   assert.deepEqual(ids(three), ["pseudo.pseudo_total_fire_resistance", "pseudo.pseudo_total_cold_resistance"]);
   const both = ids(ring(`{ Implicit Modifier }\n+30(20-30)% to Fire Resistance\n--------\n${mod(1, "+45(41-45)% to Fire Resistance")}`));
   assert.ok(both.length && both.every((id) => !id.startsWith("pseudo")), "the site's total would be 75");
@@ -205,7 +205,7 @@ test("the divine rate refreshes after half an hour and survives a failed refresh
 test("a top tier roll outranks a weak roll of a usually dearer mod", () => {
   const mod = (ref, tier, id) => ({ ref, text: ref.replace("#", "20"), type: "explicit", value: 20, range: null, tier, head: { tier }, marks: [], better: 1, ids: { explicit: [id] } });
   const ring = (spellTier, rarityTier) => ({
-    group: "jewellery", category: "accessory.ring", rarity: "Rare", name: "x", base: "Gold Ring", identified: true, props: {}, unknown: [],
+    group: "jewellery", category: "accessory.ring", rarity: "Rare", name: "x", base: "Gold Ring", identified: true, props: {}, unknown: [], affixes: { prefix: 1, suffix: 1 },
     mods: [mod("#% increased Spell Damage", spellTier, "a"), mod("#% increased Rarity of Items found", rarityTier, "b")],
   });
   const first = (...tiers) => planSearch(ring(...tiers)).filters[0].stat[0];

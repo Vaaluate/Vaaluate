@@ -17,6 +17,8 @@ If you searched for every mod on a rare, you'd usually find nothing, because har
 
 To pick them, it gives every mod a score. Most of it is how wanted the mod is on that kind of item, and a better tier adds a bit more. Some mods are worth more together, like a high flat armour roll with a high increased armour roll. On rings and amulets it works out who the item is for first, so attack damage counts for nothing on a caster's ring.
 
+If a rare can still be crafted on, the card also shows how many prefixes and suffixes are empty. They're only searched for you when the item already has two good mods, because that's when people pay for the room.
+
 On a waystone, it goes by what the mods add up to: item rarity, pack size, monster rarity and monster effectiveness. The ones it has a lot of are searched, together with its drop chance and how many mods it has.
 
 On a tablet, the mods for its own league mechanic come first, like Hiveblood on a Breach tablet. After those come the ones any tablet can have, like item rarity and monster effectiveness. If it has none that people look for, it's priced as an ordinary tablet of that kind. How many uses it has left always counts.

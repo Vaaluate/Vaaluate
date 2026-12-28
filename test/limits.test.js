@@ -289,7 +289,9 @@ Item Level: 81
 { Prefix Modifier "Smiting" (Tier: 1) }
 40(35-40)% increased Lightning Damage
 { Desecrated Suffix Modifier "of Legerdemain" (Tier: 1) }
-20(17-20)% increased Cast Speed (desecrated)`))).query;
+20(17-20)% increased Cast Speed (desecrated)
+--------
+Corrupted`))).query;
   assert.equal(stats.length, 1);
   assert.deepEqual(stats[0].filters.map((f) => [f.id.split(".")[0], f.value.min]), [["explicit", 29], ["explicit", 20], ["explicit", 40], ["explicit", 140]]);
 });
