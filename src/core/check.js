@@ -1,5 +1,5 @@
 import { parseItem } from "./parse.js";
-import { planSearch, toQuery, ease, loosen, strip, tighten } from "./plan.js";
+import { anyState, anyVariant, planSearch, toQuery, ease, loosen, strip, tighten } from "./plan.js";
 import { estimate, formatPrice } from "./estimate.js";
 
 const FEW = 3;           // fewer matches than this and the search asks for less
@@ -113,7 +113,8 @@ export class PriceChecker {
     for (let i = 0; auto && i < MAX_LOOSEN; i++) {
       if (match.total >= FEW) break;
       if (this.client.room("search") < (!match.total ? (i ? 0.4 : 0.25) : i ? 0.7 : 0.5)) break; // having no price at all is worth more of the limit
-      const wider = (i && !match.total && plan.mode === "quick" && !plan.name ? strip(plan) : null) ?? (plan.loosened ? null : ease(plan)) ?? (plan.mode === "exact" ? null : loosen(plan, match.total));
+      const none = !match.total;
+      const wider = (none && (anyState(plan) ?? (i ? anyVariant(plan) : null)) || null) ?? (i && none && plan.mode === "quick" && !plan.name ? strip(plan) : null) ?? (plan.loosened ? null : ease(plan)) ?? (none ? anyVariant(plan) : null) ?? (plan.mode === "exact" ? null : loosen(plan, match.total));
       if (!wider) break;
       let more;
       try { this.client.hold(2); more = await this.client.find(toQuery(wider)); } catch (e) { if (e.code === "rate_limited") break; throw e; }
@@ -129,7 +130,7 @@ export class PriceChecker {
     // Copies of a plain base or a unique are alike, so a cheap one that anyone could have bought for hours is the going price.
     const proven = (l) => (plan.rarity === "normal" || plan.name) && l.instant && this.client.now() - Date.parse(l.listedAt) > PROVEN_MS;
     const price = estimate(found.listings.map((l) => ({ ...l, proven: proven(l) })), rates, found.total);
-    if ((plan.loosened || plan.eased === "margin" || plan.left) && price.confidence === "high") price.confidence = "medium";
+    if ((plan.loosened || plan.eased === "margin" || plan.left || plan.apart) && price.confidence === "high") price.confidence = "medium";
     if (plan.mode === "quick" && !plan.name && found.total > VAGUE && plan.filters.length) { price.confidence = "low"; plan = { ...plan, vague: true }; }
     return this.result(plan, rates, price, found.listings, found.url);
   }

@@ -88,3 +88,12 @@ test("lines the trade site words another way are still found", () => {
   const slow = matchStat("Notable Passive Skills in Radius also grant 4% reduced Slowing Potency of Debuffs on You", "explicit", itemOf("Jewels"));
   assert.deepEqual([slow.value, slow.better], [-4, -1]);
 });
+test("what a mod is called doesn't change what kind of mod it is", () => {
+  const names = new Set(families.flatMap((f) => f[2].map((r) => r[0])).filter(Boolean));
+  assert.ok(names.has("of Enchanting"));
+  const kinds = { "Prefix Modifier": ["explicit", "prefix"], "Suffix Modifier": ["explicit", "suffix"], "Fractured Suffix Modifier": ["fractured", "suffix"], "Desecrated Prefix Modifier": ["desecrated", "prefix"], "Crafted Suffix Modifier": ["crafted", "suffix"] };
+  for (const name of names) for (const [kind, [type, affix]] of Object.entries(kinds)) {
+    const [mod] = parseItem(`Item Class: Jewels\nRarity: Rare\nGale Cut\nSapphire\n--------\nItem Level: 82\n--------\n{ ${kind} "${name}" (Tier: 1) — Caster, Speed }\n2(2-4)% increased Cast Speed`).mods;
+    assert.deepEqual([mod.type, mod.head.affix, mod.head.name, mod.marks], [type, affix, name, type === "explicit" ? [] : [type]], `${kind} ${name}`);
+  }
+});

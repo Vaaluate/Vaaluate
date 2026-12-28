@@ -16,7 +16,7 @@ export function isItemText(text) {
 export function essentials(text) {
   const [head, ...rest] = text.split(/^-{8}\r?\n?/m);
   if (/^Rarity: (Magic|Rare)/m.test(head) || !/^Rarity: /m.test(head)) return null;
-  return [head, ...rest.filter((s) => /^(Corrupted|Twice Corrupted|Mirrored|Unidentified|Stack Size: |Level: )/m.test(s)).map((s) => `${s.split(/\r?\n/).filter((l) => /^(Corrupted|Twice Corrupted|Mirrored|Unidentified|Stack Size: |Level: )/.test(l)).join("\n")}\n`)].join("--------\n");
+  return [head, ...rest.filter((s) => /^(Corrupted|Twice Corrupted|Mirrored|Sanctified|Unidentified|Stack Size: |Level: )/m.test(s)).map((s) => `${s.split(/\r?\n/).filter((l) => /^(Corrupted|Twice Corrupted|Mirrored|Sanctified|Unidentified|Stack Size: |Level: )/.test(l)).join("\n")}\n`)].join("--------\n");
 }
 
 /** Reads the text the game puts on the clipboard, in the plain (Ctrl+C) or detailed (Ctrl+Alt+C) form. */
@@ -32,7 +32,7 @@ export function parseItem(text) {
   const item = {
     itemClass: null, rarity: null, name: null, base: null, group: "other", category: null, tradeTag: null,
     itemLevel: null, quality: 0, props: {}, sockets: 0, stack: null, gemLevel: null, tier: null,
-    corrupted: false, mirrored: false, sanctified: false, fractured: false, identified: true,
+    corrupted: false, twiceCorrupted: false, mirrored: false, sanctified: false, fractured: false, identified: true,
     facts: [], mods: [], unknown: [], text,
   };
   const names = [];
@@ -49,6 +49,7 @@ export function parseItem(text) {
     if (unknown) { item.identified = false; item.unidentifiedTier = Number(unknown[1]) || null; }
     for (const l of lines) {
       if (l === "Corrupted" || l === "Twice Corrupted") item.corrupted = true;
+      if (l === "Twice Corrupted") item.twiceCorrupted = true;
       if (l === "Mirrored") item.mirrored = true;
       if (l === "Sanctified") item.sanctified = true;
       if (l === "Fractured Item") item.fractured = true;
@@ -91,7 +92,7 @@ function resolveName(item, names) {
 
 const PROPS = {
   "Armour": "ar", "Evasion Rating": "ev", "Energy Shield": "es", "Runic Ward": "ward", "Block chance": "block",
-  "Waystone Drop Chance": "drops", "Monster Effectiveness": "effect",
+  "Waystone Drop Chance": "drops", "Monster Effectiveness": "effect", "Item Rarity": "iir", "Pack Size": "pack", "Monster Rarity": "monsters", "Revives Available": "revives",
   "Spirit": "spirit", "Attacks per Second": "aps", "Critical Hit Chance": "crit",
 };
 const DAMAGE = { "Physical Damage": "phys", "Fire Damage": "ele", "Cold Damage": "ele", "Lightning Damage": "ele", "Elemental Damage": "ele", "Chaos Damage": "chaos" };
@@ -114,7 +115,7 @@ function readProperties(item, lines) {
       const kind = DAMAGE[key];
       const sum = [...value.matchAll(/([\d,]+)-([\d,]+)/g)].reduce((t, r) => t + (num(r[1]) + num(r[2])) / 2, 0);
       item.props[kind] = (item.props[kind] ?? 0) + sum;
-    } else if (!/^(Requires|Note|Reload Time|Requirements|Limited to|Radius|Monster Level|Revives Available|Item Rarity|Pack Size|Monster Rarity|Magic Monsters|Rare Monsters|Reservation|Cooldown Time|Weapon Range)$/.test(key)) continue;
+    } else if (!/^(Requires|Note|Reload Time|Requirements|Limited to|Radius|Monster Level|Magic Monsters|Rare Monsters|Reservation|Cooldown Time|Weapon Range)$/.test(key)) continue;
     item.facts.push({ key, value: raw.replace(/ \((augmented|unmet|gem|max)\)/gi, "") });
     hit = true;
   }
@@ -141,12 +142,15 @@ function readMods(item, lines, detailed) {
       if (chunk.slice(1).some((l) => l.startsWith("{"))) continue;
       const t = / \((rune|enchant|implicit|fractured|desecrated|crafted)\)$/.exec(chunk.at(-1));
       const joined = chunk.map((l) => l.replace(/ \((rune|enchant|implicit|fractured|desecrated|crafted)\)$/, "").replace(/ — Unscalable Value$/, "")).join("\n");
-      const type = t ? TAGS[t[1]] : joined.startsWith("Grants Skill: ") ? "skill" : head?.type ?? "explicit";
-      found = matchStat(joined, type, item);
+      const rolled = t ? TAGS[t[1]] : head?.type ?? "explicit", grants = joined.startsWith("Grants Skill: ");
+      // The mod that gives an item a skill reads like the skill itself, only without its level.
+      const mod = grants && !joined.startsWith("Grants Skill: Level ") ? matchStat(joined, rolled, item) : null;
+      const type = grants && !mod?.ids.explicit ? "skill" : rolled;
+      found = mod?.ids.explicit ? { ...mod, value: null } : matchStat(joined, type, item);
       if (found) { used = n; tag = type; }
     }
     if (found) {
-      item.mods.push({ ...found, head, type: tag, marks: marksOf(tag === "enchant" && head?.marks.includes("corrupted") ? head.marks : [tag, ...(head?.marks ?? [])]), tier: head?.tier ?? null, affix: head?.affix ?? null, text: noRolls(lines.slice(i, i + used).join("\n")).replace(/ \((rune|enchant|implicit|fractured|desecrated|crafted)\)/g, "") });
+      item.mods.push({ ...found, head, type: tag, ...(lines.slice(i, i + used).some((l) => CHOICE.test(l)) && { choice: true }), marks: marksOf(tag === "enchant" && head?.marks.includes("corrupted") ? head.marks : [tag, ...(head?.marks ?? [])]), tier: head?.tier ?? null, affix: head?.affix ?? null, text: noRolls(lines.slice(i, i + used).join("\n")).replace(/ \((rune|enchant|implicit|fractured|desecrated|crafted)\)/g, "") });
       i += used - 1;
     } else {
       const rune = / \(rune\)$/.test(lines[i]);
@@ -155,23 +159,30 @@ function readMods(item, lines, detailed) {
   }
 }
 
-/** Takes out what a number could have rolled, such as "(20-25)" or "(-8--6)". "(...)" stands for a choice of words. */
-export const noRolls = (text) => text.replace(/\((?:-?[\d.]+--?[\d.]+|\.\.\.)\)/g, "");
+/** What follows a mod that is one of a list: "(...)", or the first and the last of it, such as "(Amethyst-Topaz)". */
+const CHOICE = /(?<=\S)\((?:\.\.\.|[A-Z][^()\d]*-[A-Z][^()\d]*)\)/;
+const CHOICES = new RegExp(CHOICE, "g");
+/** Takes out what a line could have rolled, such as "(20-25)" or "(-8--6)", or could have been. */
+export const noRolls = (text) => text.replace(/\(-?[\d.]+--?[\d.]+\)/g, "").replace(CHOICES, "");
 
 function readHeader(text) {
-  const label = text.split(" — ")[0];
+  const name = /"([^"]+)"/.exec(text)?.[1] ?? null;
+  const label = text.replace(/"[^"]*"/, "").split(" — ")[0]; // a mod's own name can say anything, such as "of Enchanting"
   const type = /Implicit/.test(label) ? "implicit" : /^Fractured/.test(label) ? "fractured" : /^Desecrated/.test(label) ? "desecrated"
     : /^Crafted/.test(label) ? "crafted" : /Enhancement|Enchant/.test(label) ? "enchant" : "explicit";
   const marks = [type]; // one mod can be two things, such as fractured and crafted
   for (const [word, mark] of [["Fractured", "fractured"], ["Desecrated", "desecrated"], ["Crafted", "crafted"], ["Vaal Unique", "mutated"]]) if (label.includes(word)) marks.push(mark);
   if (/^Corruption/.test(label)) marks.splice(0, 1, "corrupted");
-  return { type, marks, name: /"([^"]+)"/.exec(label)?.[1] ?? null, tier: Number(/\(Tier: (\d+)\)/.exec(label)?.[1]) || null, affix: /Prefix/.test(label) ? "prefix" : /Suffix/.test(label) ? "suffix" : null };
+  return { type, marks, name, tier: Number(/\(Tier: (\d+)\)/.exec(label)?.[1]) || null, affix: /Prefix/.test(label) ? "prefix" : /Suffix/.test(label) ? "suffix" : null };
 }
 
 /** Finds the trade-site stat for one line, trying each way of leaving numbers in or replacing them with "#". */
 export function matchStat(line, type, item) {
+  return statOf(line, type, item) ?? (CHOICE.test(line) ? statOf(line.replace(CHOICES, ""), type, item) : null);
+}
+function statOf(line, type, item) {
   const rolls = [];
-  const template = line.replace(/\(\.\.\.\)/g, "").replace(/(?<![\d)\w])([+-]?\d+(?:\.\d+)?)(?:\((-?[\d.]+)(?:-(-?[\d.]+))?\))?/g, (_, v, a, b) => {
+  const template = line.replace(/(?<![\d)\w])([+-]?\d+(?:\.\d+)?)(?:\((-?[\d.]+)(?:-(-?[\d.]+))?\))?/g, (_, v, a, b) => {
     rolls.push({ raw: v, value: Number(v), range: a === undefined ? null : [Number(a), Number(b ?? a)] });
     return "\u0001";
   });
@@ -192,8 +203,8 @@ export function matchStat(line, type, item) {
     if (!hit) continue;
     const { stat, matcher, usable } = hit;
     const sign = matcher.n ? -1 : 1;
-    const value = matcher.v ?? (kept.length ? sign * avg(kept.map((k) => k.value)) : null);
-    const match = { ref: stat.ref, ids: stat.ids, better: stat.better, inverted: !!stat.inv, option: !!stat.opt, value, range: rangeOf(kept)?.map((n) => n * sign) ?? null };
+    const rolled = kept.length ? sign * avg(kept.map((k) => k.value)) : null, value = stat.opt ? rolled : matcher.v ?? rolled; // for one of a list, `v` is its place in it
+    const match = { ref: stat.ref, ids: stat.ids, better: stat.better, inverted: !!stat.inv, option: stat.opt ? matcher.v : null, value, range: rangeOf(kept)?.map((n) => n * sign) ?? null };
     if (usable) return match;
     unsearchable ??= match;
   }

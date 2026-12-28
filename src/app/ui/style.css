@@ -244,8 +244,9 @@ footer { min-height: 35px; background: var(--bar); color: #e8e8e8; display: flex
 #card:has(#new:not([hidden])) { --new: 24px; }
 #card:has(#note:not([hidden])) { --note: 54px; }
 #new { width: 100%; height: 24px; background: var(--bar); border-top: 1px solid var(--rule); font-size: 13px; line-height: 23px; text-align: center; color: var(--dim); }
-#new:hover { color: #ffffff; }
-#new u { color: var(--accent); font-weight: 700; }
+#new button { padding: 0 3px; font: inherit; color: var(--dim); text-decoration: underline; }
+#new #new-update { color: var(--accent); font-weight: 700; }
+#new button:hover { color: #ffffff; }
 #card.busy #listings { opacity: 0.45; }
 /* The listed item is laid out like the card, so the two can be read side by side. */
 #peek { position: absolute; width: 420px; padding-bottom: 4px; background: var(--bg); border: 1px solid var(--edge); color: #ffffff; text-align: center; pointer-events: none; }

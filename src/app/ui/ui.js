@@ -552,7 +552,8 @@ $("listings-toggle").onclick = () => { listingsOpen = !listingsOpen; draw(); };
 $("again").onclick = search;
 for (const site of ["db", "wiki"]) $(site).onclick = () => act.openPage(site);
 $("trade").onclick = () => act.openTrade();
-$("new").onclick = () => act.openSettings();
+$("new-update").onclick = () => act.openSettings();
+$("new-notes").onclick = () => act.openNotes();
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") act.close();
   // Enter searches, unless it is being used on a button. A line that was just clicked has the focus, so only Space switches those.

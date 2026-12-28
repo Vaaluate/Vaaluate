@@ -92,6 +92,7 @@ $("check").onclick = async () => {
   $("check").textContent = "Checking";
   try { const found = await invoke("check_updates"); await draw(); if (!found) $("update").textContent = "You have the newest version."; } catch (e) { problem(e); draw(); }
 };
+$("notes").onclick = () => invoke("open_notes");
 $("report").onclick = () => invoke("send_feedback");
 addEventListener("contextmenu", (e) => e.preventDefault());
 await listen("settings", draw);

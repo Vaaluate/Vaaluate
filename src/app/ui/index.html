@@ -18,7 +18,7 @@
 <template id="swap"><svg viewBox="0 0 20 16" role="img" aria-label="for"><path d="M2 5H18M14 1.5L18 5M18 11H2M6 14.5L2 11"/></svg></template>
 <main id="card" hidden>
   <p id="rate">
-    <span id="rate-text">1 divine <img src="assets/divine.png" alt=""> = <b id="rate-amount"></b> exalted <img src="assets/exalted.png" alt=""></span>
+    <span id="rate-text">1 Divine <img src="assets/divine.png" alt=""> = <b id="rate-amount"></b> Exalted <img src="assets/exalted.png" alt=""></span>
     <span id="rate-age"></span>
     <button id="unmove" type="button" title="Back to the usual place" aria-label="Back to the usual place" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9a6.2 6.2 0 1 1 1.6 5M4 4.5V9h4.5"/></svg></button>
     <button id="pin" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5h6M8 2.5v5l-2.5 3h9L12 7.5v-5M10 10.5v7"/></svg></button>
@@ -59,7 +59,7 @@
   <div id="listings-box" hidden>
     <div id="listings"></div>
   </div>
-  <button id="new" type="button" hidden><span id="new-text"></span> <u>Update</u></button>
+  <p id="new" hidden><span id="new-text"></span> <button id="new-update" type="button">Update</button> <button id="new-notes" type="button">What's new</button></p>
 </main>
 <aside id="currency" aria-label="Prices" hidden>
   <header><h2>Prices</h2><span id="currency-age"></span><button id="fold" type="button" aria-label="Price list" aria-controls="currency-rows"><i></i></button></header>

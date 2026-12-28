@@ -104,6 +104,8 @@ const DEFENCE = [/^# to (Armour|Evasion Rating|maximum Energy Shield)$/, /^#% in
 const ELEMENTAL = /(Fire|Cold|Lightning) Damage$/i, DAMAGE = /^Adds # to # .* Damage$|^#% increased (Physical Damage|Attack Speed)$/i;
 // Jewel mods that go together in one well known build.
 const RECIPES = [{ base: /Sapphire|Diamond/, lead: /^#% increased maximum Energy Shield$/, from: 16, rest: /^#% increased (Chaos Damage|Spell Damage|Cast Speed|Mana Regeneration Rate)$/ }];
+/** A skill that a mod gives the item, such as Heart of Ice. It takes luck to get, and it is what the item is bought for. */
+const GRANTS = /^Grants Skill: /;
 // A desecrated mod comes in one tier, which the game calls the first, so it says nothing about the roll.
 const LICH = /^of (Amanamu|Kurgal|Ulaman)$|^(Amanamu|Kurgal|Ulaman)'s$|^Lightless$/;
 
@@ -133,6 +135,7 @@ export function rank(item, mods) {
   // Who it is for: the base says so, or else whichever kind of player has the most on it.
   const side = MADE_FOR.find(([re]) => re.test(item.base))?.[1] ?? mostWanted(rolled.map((m) => { const [, grade, who] = list.find(([re]) => re.test(m.ref)) ?? []; return [who, grade && points(m, grade)]; }));
   const find = (m) => {
+    if (GRANTS.test(m.ref)) return { grade: "S" };
     const found = list.filter(([re]) => re.test(m.ref)), mine = found.find(([, , who]) => !who || !side || who === side);
     return mine ? { grade: mine[1] } : { grade: found.length ? "N" : "C" };
   };

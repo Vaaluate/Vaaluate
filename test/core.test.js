@@ -213,15 +213,40 @@ test("a top tier roll outranks a weak roll of a usually dearer mod", () => {
   assert.equal(first(1, 1), "a");
 });
 
-test("waystones search by drop chance, modifier count and effectiveness", () => {
+test("waystones search by what they have a lot of, then by drop chance and modifier count", () => {
   const p = plan("Map8Mod");
-  assert.deepEqual(on(p), ["Waystone Drop Chance", "Modifiers", "Monster Effectiveness"]);
+  assert.deepEqual(on(p), ["Pack Size", "Waystone Drop Chance", "Modifiers"]);
   const { query } = toQuery(p);
-  assert.deepEqual(query.filters.map_filters.filters, { map_bonus: { min: 100 }, map_magic_monsters: { min: 26 } });
+  assert.deepEqual(query.filters.map_filters.filters, { map_packsize: { min: 29 }, map_bonus: { min: 100 } });
   assert.deepEqual(query.stats[0].filters, [{ id: "pseudo.pseudo_number_of_affix_mods", value: { min: 8 } }]);
+  assert.equal(query.filters.misc_filters.filters.corrupted, undefined);
+  assert.equal(on(plan("RareMap"))[0], "Item Rarity");
 });
-test("tablets search by their own mechanic first, then by what any tablet can have", () => {
-  assert.deepEqual(on(plan("TwoLineOneImplicitItem")), ["6% increased Stack size of Simulacrum Splinters found in Map", "Delirium Encounters in Map are 5% more likely to spawn Unique Bosses", "7% increased Pack Size in Map"]);
+test("a waystone with a lot of monster rarity is searched for that, and it goes last when few match", () => {
+  const p = planSearch(parseItem(sample("RareMap").replace("Monster Rarity: +23%", "Monster Rarity: +60%").replace("Item Rarity: +52%", "Item Rarity: +12%")));
+  assert.deepEqual(toQuery(p).query.filters.map_filters.filters, { map_rare_monsters: { min: 60 }, map_bonus: { min: 95 } });
+  let last = p;
+  for (let next = p; next; next = loosen(next)) last = next;
+  assert.deepEqual(on(last), ["Monster Rarity"]);
+});
+test("every number of a waystone can be ticked", () => {
+  const p = plan("RareMapFakeAllProps");
+  for (const f of p.filters) f.on = !f.stat;
+  assert.deepEqual(toQuery(p).query.filters.map_filters.filters, { map_iir: { min: 17 }, map_packsize: { min: 20 }, map_rare_monsters: { min: 32 }, map_magic_monsters: { min: 45 }, map_bonus: { min: 90 } });
+  const q = plan("RareMap");
+  assert.equal(q.filters.find((f) => f.id === "revives").value, 2);
+});
+test("a waystone or tablet that can still be changed is only compared with others that can", () => {
+  const text = sample("RareMap").replace("Rarity: Rare\nTwisted Vector", "Rarity: Magic");
+  assert.equal(planSearch(parseItem(text)).flags.corrupted, false);
+});
+test("tablets search by their own mechanic first, then by what any tablet can have, and always by the uses left", () => {
+  const p = plan("TwoLineOneImplicitItem");
+  assert.deepEqual(on(p), ["6% increased Stack size of Simulacrum Splinters found in Map", "Delirium Encounters in Map are 5% more likely to spawn Unique Bosses", "7% increased Pack Size in Map", "Adds a Mirror of Delirium to a Map, 17 uses remaining"]);
+  assert.deepEqual(toQuery(p).query.stats[0].filters.at(-1), { id: "pseudo.pseudo_number_of_uses_remaining", value: { min: 17 } });
+  let last = p;
+  for (let next = p; next; next = loosen(next)) last = next;
+  assert.ok(on(last).some((l) => l.includes("uses remaining")));
 });
 test("an enchant counts only once the item can't be changed, on top of the four", () => {
   const item = parseItem(sample("NewExplicitTypeDefinitions"));

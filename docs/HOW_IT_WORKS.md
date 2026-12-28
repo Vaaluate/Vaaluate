@@ -17,7 +17,9 @@ If you searched for every mod on a rare, you'd usually find nothing, because har
 
 To pick them, it gives every mod a score. Most of it is how wanted the mod is on that kind of item, and a better tier adds a bit more. Some mods are worth more together, like a high flat armour roll with a high increased armour roll. On rings and amulets it works out who the item is for first, so attack damage counts for nothing on a caster's ring.
 
-On a tablet, the mods for its own league mechanic come first, like Hiveblood on a Breach tablet. After those come the ones any tablet can have, like item rarity and monster effectiveness. If it has none that people look for, it's priced as an ordinary tablet of that kind.
+On a waystone, it goes by what the mods add up to: item rarity, pack size, monster rarity and monster effectiveness. The ones it has a lot of are searched, together with its drop chance and how many mods it has.
+
+On a tablet, the mods for its own league mechanic come first, like Hiveblood on a Breach tablet. After those come the ones any tablet can have, like item rarity and monster effectiveness. If it has none that people look for, it's priced as an ordinary tablet of that kind. How many uses it has left always counts.
 
 The scores are our own opinion of what sells, not something measured from prices. Things like light radius and stun never get picked.
 
@@ -65,11 +67,13 @@ The trade site only lets you search so many times in a few minutes, and it says 
 
 It also limits how big one search can be. If a search is too big, Vaaluate leaves out the mods that matter least, tries again, and tells you which ones it left out.
 
+While you play, it also reads the trade site's own list of mods every six hours at most, so mods from a new patch can be searched without waiting for an update. It only does that once you've stopped searching and there's plenty of the limit left.
+
 If you check the same item again within ten minutes, it uses the first answer. If you've run out of searches, it tells you how long to wait, and it doesn't keep trying in the background.
 
 ## Why it's small
 
-The installer is about 7 MB, and more than half of that is the setup program itself. Vaaluate is small because the card is drawn with WebView2, which already comes with Windows 11.
+The installer is about 6 MB, and about half of that is the setup program itself. Vaaluate is small because the card is drawn with WebView2, which already comes with Windows 11.
 
 WebView2 is also what uses most of the memory. So Vaaluate only starts it when the game or Settings is open, tells it to use less when you haven't checked anything for 30 seconds, and closes it a minute after you quit. Then it's just the icon in the system tray.
 

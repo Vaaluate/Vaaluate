@@ -116,6 +116,14 @@ export class TradeClient {
     return result.filter((l) => !l.realm || l.realm === "poe2").map((l) => ({ id: l.id, text: l.text }));
   }
 
+  /** Every mod the trade site can search for, as { id, text }. It is large, so it isn't kept here. */
+  async mods() {
+    const path = "/api/trade2/data/stats";
+    const { result } = await this.request("data", path);
+    this.cache.delete(`data|${path}|`);
+    return result.flatMap(({ entries = [] }) => entries).flatMap(({ id, text, option }) => (option?.options ? option.options.map((o) => ({ id: `${id}|${o.id}`, text: String(text).replace("#", o.text) })) : [{ id, text }]));
+  }
+
   /** Runs a search and reads the ten cheapest listings. */
   async search(body) { return this.read(await this.find(body)); }
 

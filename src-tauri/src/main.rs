@@ -87,7 +87,7 @@ fn main() {
     builder
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![boot, trade_request, market_request, exchange_request, set_leagues, set_rune_area, open_trade, open_page, dismiss, show_settings,
-            settings::settings_info, settings::change_settings, settings::check_updates, settings::install_update, settings::send_feedback])
+            settings::settings_info, settings::change_settings, settings::check_updates, settings::install_update, settings::send_feedback, settings::open_notes])
         .setup(move |app| {
             let file = app.path().app_config_dir()?.join("settings.json");
             let first_run = !file.exists();

@@ -244,6 +244,10 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
     app.exit(0);
     Ok(())
 }
+/// The releases on GitHub with what changed in each, newest first.
+#[tauri::command]
+pub fn open_notes(app: AppHandle) { let _ = app.opener().open_url(format!("https://github.com/{RELEASES}/releases"), None::<&str>); }
+
 /// Opens the feedback form on GitHub with the two versions filled in. Nothing is sent until the player posts it there.
 #[tauri::command]
 pub fn send_feedback(app: AppHandle) {

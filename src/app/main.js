@@ -2,6 +2,7 @@
 import { essentials, parseItem } from "../core/parse.js";
 import { marketName, modeFor, planSearch } from "../core/plan.js";
 import { TradeClient, TradeError } from "../core/trade.js";
+import { addMods } from "../core/data.js";
 import { PriceChecker } from "../core/check.js";
 import { Market } from "../core/market.js";
 import { readBest } from "../core/rewards.js";
@@ -55,6 +56,26 @@ async function loadLeagues(fresh) {
   if (Date.now() - last?.at < 43_200_000) leagues = last.leagues;
   else { leagues = await client.leagues(fresh); if (!demo) keep("leagues", { at: Date.now(), leagues }); }
   await invoke("set_leagues", { leagues });
+}
+// The trade site's own list of mods, so that ones from a patch can be searched before there is a new version. Only what the app's own list lacks is kept.
+const MODS_AGE = 6 * 3600_000, IDLE = 15_000;
+let mods = saved("mods"), modsDue = 0, modsTimer = null;
+try { if (!demo && mods) addMods(mods.list, true); } catch { mods = null; }
+/** Asks for a new one if it is old, once nothing has been searched for a while and there is plenty of the site's limit left. Until then the list it has will do. */
+function freshMods() {
+  if (demo) return;
+  clearTimeout(modsTimer);
+  if (Date.now() - Math.max(mods?.at ?? 0, 0) < MODS_AGE || Date.now() < modsDue) return;
+  modsTimer = setTimeout(async () => {
+    if (client.busy(3) || client.room("data") < 0.6) return;
+    modsDue = Date.now() + 3600_000; // one that fails isn't asked for over and over
+    try {
+      const all = await client.mods(), added = addMods(all);
+      if (!added) return;
+      const live = new Set(all.map((m) => m.id));
+      keep("mods", mods = { at: Date.now(), list: [...(mods?.list ?? []).filter((m) => live.has(m.id)), ...added] });
+    } catch { /* the list it has stays */ }
+  }, IDLE);
 }
 /** Asks for a league if the chosen one has ended, then carries on with `next`. */
 function askLeague(next) {
@@ -133,6 +154,7 @@ async function showTrend(id, item) {
 }
 
 async function run(id, plan, auto, fit = true) {
+  clearTimeout(modsTimer);
   try {
     const result = await checker.run(plan, { auto, fit });
     if (!demo) keep("rates", checker.rates);
@@ -141,6 +163,7 @@ async function run(id, plan, auto, fit = true) {
     if (!plan.edited) current.priced.set(tabOf(plan), result);
     if (checker.mostLines && checker.mostLines !== learned?.lines) localStorage.setItem("mostLines", JSON.stringify(learned = { lines: checker.mostLines, at: Date.now() }));
     send({ ...resultView({ item: current.item, ...result }), trend: current.trend });
+    freshMods();
   } catch (e) {
     if (e.code === "refused") await loadLeagues(true).catch(() => {}); // a league that has just ended is refused
     if (id !== job) return;
@@ -230,6 +253,7 @@ ui.connect({
     localStorage.setItem("dangers", JSON.stringify([...dangers]));
   },
   openSettings() { invoke("show_settings"); },
+  openNotes() { invoke("open_notes"); },
   close() { invoke("dismiss"); },
   saveArea(box) { invoke("set_rune_area", Object.fromEntries(Object.entries(box).map(([k, v]) => [k, v * devicePixelRatio]))); },
 });
@@ -246,7 +270,7 @@ if (demo) {
   await listen("hide", () => { job++; current = null; ui.hide(); });
   await listen("league", ({ payload }) => { client.league = payload; book = null; });
   await listen("settings", () => boot().then((b) => { apply(b.settings); ui.setUpdate(b.update); }));
-  await listen("game-found", () => { warmUp(); loadLeagues().catch(() => {}); });
-  if (playing) warmUp(); // the game was there before this page
+  await listen("game-found", () => { warmUp(); loadLeagues().catch(() => {}); freshMods(); });
+  if (playing) { warmUp(); freshMods(); } // the game was there before this page
   loadLeagues().catch(() => {});
 }

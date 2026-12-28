@@ -84,7 +84,7 @@ const minus = (n) => (n == null ? null : 0 - n);
 /** The plan with the player's own ticks and numbers in it. `lines` holds { index, on, range } and a missing range leaves the numbers alone. `base` limits it to the item's own base. */
 export function withChoices(plan, lines, base = !!plan.type) {
   const next = onlyBase(structuredClone(plan), base);
-  delete next.loosened; delete next.eased; delete next.vague; delete next.left;
+  delete next.loosened; delete next.eased; delete next.vague; delete next.left; delete next.apart;
   next.edited = true;
   for (const { index, on, range } of lines) {
     const f = next.filters[index];
@@ -101,9 +101,10 @@ const BLOCKS = ["numbers", "needs", "enchant", "rune", "skill", "implicit", "mod
 const NEEDS = ["ilvl", "sockets"];
 const blockOf = (f) => (NEEDS.includes(f.id) ? "needs" : f.block ?? "numbers");
 // Which search line each of the game's own numbers belongs to.
-const FACTS = { Quality: "quality", Armour: "ar", "Evasion Rating": "ev", "Energy Shield": "es", "Runic Ward": "ward", "Block chance": "block", Spirit: "spirit", "Critical Hit Chance": "crit", "Attacks per Second": "aps", "Waystone Drop Chance": "drops", "Monster Effectiveness": "effect", "Item Level": "ilvl", Sockets: "sockets", "Waystone Tier": "" };
+const FACTS = { Quality: "quality", Armour: "ar", "Evasion Rating": "ev", "Energy Shield": "es", "Runic Ward": "ward", "Block chance": "block", Spirit: "spirit", "Critical Hit Chance": "crit", "Attacks per Second": "aps", "Waystone Drop Chance": "drops", "Monster Effectiveness": "effect", "Item Rarity": "iir", "Pack Size": "pack", "Monster Rarity": "monsters", "Revives Available": "revives", "Item Level": "ilvl", Sockets: "sockets", "Waystone Tier": "" };
 
-const NUMBERS = ["Total DPS", "Physical DPS", "Elemental DPS", "Quality", "Armour", "Evasion Rating", "Energy Shield", "Runic Ward", "Block Chance", "Spirit", "Physical Damage", "Fire Damage", "Cold Damage", "Lightning Damage", "Elemental Damage", "Chaos Damage", "Critical Hit Chance", "Attacks per Second"];
+const NUMBERS = ["Total DPS", "Physical DPS", "Elemental DPS", "Quality", "Armour", "Evasion Rating", "Energy Shield", "Runic Ward", "Block Chance", "Spirit", "Physical Damage", "Fire Damage", "Cold Damage", "Lightning Damage", "Elemental Damage", "Chaos Damage", "Critical Hit Chance", "Attacks per Second",
+  "Monster Level", "Revives Available", "Item Rarity", "Pack Size", "Monster Rarity", "Monster Effectiveness", "Waystone Drop Chance"];
 
 /** One of the item's own numbers as it reads on the card, or null for nothing worth showing, such as a price note that hides the item from the trade site. */
 function factText(key, value) {
@@ -124,7 +125,7 @@ function withFacts(lines, item, plan) {
 }
 
 // These read exactly as the game writes them, such as "16.00%". Other numbers are ours to round.
-const COPIED = new Map(Object.entries(FACTS).filter(([, id]) => ["quality", "crit", "aps", "block", "drops", "effect"].includes(id)).map(([key, id]) => [id, key]));
+const COPIED = new Map(Object.entries(FACTS).filter(([, id]) => ["quality", "crit", "aps", "block", "drops", "effect", "iir", "pack", "monsters", "revives"].includes(id)).map(([key, id]) => [id, key]));
 function asCopied(f, item) {
   const key = COPIED.get(f.id), fact = key && item.facts?.find((x) => x.key === key);
   return fact ? factText(key, fact.value) : null;
@@ -212,7 +213,7 @@ export function pageOf(item, site) {
 export const searchView = (item, plan) => ({
   ...headView(item), base: plan.base ? { name: plan.base.name, on: !!plan.type } : null, lines: withFacts(withLeftOut(linesView(plan, item), item, plan), item, plan), note: noteView(plan), modes: modesView(item, plan), guesses: guessesView(item), fixed: plan.kind === "exchange",
   picture: plan.kind === "exchange" ? pictureOf(item.base) : null, // gear has none, except where the player picks an unidentified unique
-  searched: plan.flags?.corrupted ? ["Corrupted"] : [], // of the flags at the bottom
+  searched: [plan.flags?.sanctified && "Sanctified", plan.flags?.corrupted && "Corrupted"].filter(Boolean), // of the flags at the bottom
   pages: plan.kind !== "exchange", // the currency card stays one row
 });
 

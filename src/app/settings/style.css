@@ -23,7 +23,8 @@ small { display: block; font-size: 15px; line-height: 19px; }
 .note { font-size: 15px; line-height: 19px; min-height: 38px; }
 .note.bad, #problem { color: #ff8ba3; }
 #problem { margin-top: 12px; }
-#check, #reset-keys { margin-top: 6px; }
+#updates { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+#reset-keys { margin-top: 6px; }
 #reset-keys { margin-bottom: 8px; }
 #reset-keys:disabled { background: var(--bar); }
 #welcome { margin-bottom: 14px; padding: 10px 14px 11px; border: 1px solid var(--edge); background: var(--bar); color: #ffffff; }
@@ -32,6 +33,8 @@ small { display: block; font-size: 15px; line-height: 19px; }
 main button, select { flex: none; font: inherit; color: #ffffff; min-height: 36px; padding: 0 14px; background: var(--bar); border: 1px solid var(--edge); cursor: pointer; }
 main button:hover, select:hover { background: var(--hover); }
 main button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+main .link { border-color: transparent; background: none; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+main .link:hover { background: none; color: #ffffff; }
 .key { min-width: 150px; font-weight: 700; }
 main .recording { border-color: var(--accent); color: var(--accent); }
 main .go { background: var(--accent); border-color: var(--accent); color: #1a0509; font-weight: 700; }

@@ -34,6 +34,44 @@ for (const [text, [hit]] of [...STATS]) {
 // Two tablet mods the trade site counts below zero, so further below is the better roll: fog that goes slower, and pits less likely to be empty.
 for (const text of ["Delirium Fog in Map dissipates #% slower", "Abyss Pits in Map are twice as likely to have Rewards"]) for (const { stat } of STATS.get(text) ?? []) stat.better = -1;
 
+const marks = (text) => text.split("#").length - 1;
+const KIND = /^(explicit|implicit|fractured|crafted|enchant|desecrated|rune|sanctum|skill)\.\w+$/;
+/** As lines are looked up: without the site's markup, its "(Local)" and the sign in front of a number. */
+const lookedUp = (text) => String(text ?? "").replace(/\[([^\]|]+)\|?([^\]]*)\]/g, (_, a, b) => b || a).replace(/ \(Local\)$/, "").replace(/\s*\n\s*/g, " ").replace(/(?<![\w#])\+(?=[\d#])/g, "").trim();
+/**
+ * Adds what the trade site's own list of mods, as { id, text }, has and ours hasn't, and returns that part of it. What ours has already is never changed,
+ * because it also knows how the game words a mod and which way is better. A list that has little in common with ours isn't used at all.
+ */
+export function addMods(entries, partial = false) {
+  const known = new Map(), live = new Set(entries.map((e) => String(e?.id).split("|")[0])), added = [];
+  for (const hits of STATS.values()) for (const { stat } of hits) for (const ids of Object.values(stat.ids)) for (const id of ids) known.set(id, stat);
+  if (!partial && [...known.keys()].filter((id) => live.has(id)).length < known.size / 2) return null;
+  const put = (text, stat, more = {}) => STATS.set(text, [...(STATS.get(text) ?? []), { stat, matcher: { s: text, ...more }, test: null }]);
+  for (const { id, text } of entries) {
+    const [base, part] = String(id).split("|"), kind = KIND.exec(base)?.[1], place = part === undefined ? null : Number(part), line = lookedUp(text);
+    if (!kind || !line || line.length > 400 || /-#/.test(line) || (part !== undefined && (!(place > 0) || known.has(id)))) continue;
+    const hits = STATS.get(line), stat = known.get(base);
+    if (stat) {
+      // One more in a list, or a mod that is worded differently now.
+      if (hits || !!stat.opt !== !!place || (!place && (marks(line) !== marks(stat.ref) || stat.inv || /\b(reduced|less|fewer|slower)\b/.test(line)))) continue;
+      put(line, stat, place ? { v: place } : {});
+    } else if (hits) {
+      // The same mod got onto items in a new way, or under a new number.
+      const hit = hits.find((h) => !h.matcher.n && (h.stat.opt ? h.matcher.v : null) === place && !h.stat.ids[kind]?.some((x) => live.has(x)));
+      if (!hit) continue;
+      hit.stat.ids[kind] = [base];
+      known.set(base, hit.stat);
+    } else {
+      const fresh = { ref: line, better: 1, ids: { [kind]: [base] }, ...(place && { opt: 1 }) }, less = line.replace(/\bincreased\b/, "reduced").replace(/\bmore\b/, "less");
+      put(line, fresh, place ? { v: place } : {});
+      if (!place && less !== line && !STATS.has(less)) put(less, fresh, { n: 1 });
+      known.set(base, fresh);
+    }
+    added.push({ id, text });
+  }
+  return added;
+}
+
 /** "ITEM|Divine Orb" -> { name, category, tradeTag, base } */
 export const ITEMS = new Map();
 export const BASE_NAMES = [];
